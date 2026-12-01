@@ -13,7 +13,9 @@ replace series in the pastastore, so they do not change the model results. An er
 (e.g. a service that is down) is shown in the notebook and does not stop the build. To stay within the
 15 minutes of Read the Docs, the download notebooks must be done 11 minutes after the start of this
 script: a cell that takes too long (a service that does not respond) leaves that notebook without outputs,
-and a download notebook is not started after 9 minutes.
+and a download notebook is not started after 9 minutes. Notebook 21 may take at most 90 seconds
+(`DOWNLOAD_MAX_DURATION`): when it was slower, Sphinx did not finish in time afterwards. The size of
+each saved notebook is printed in the build log.
 
 Progress output is useful when running a notebook, but not in the documentation: the dots of the
 calibration (one per model run) and the progress bars of the downloads (tqdm) are removed from the
@@ -109,14 +111,22 @@ def strip_progress(nb):
 DOWNLOAD_CELL_TIMEOUT = 300  # [s]
 DOWNLOAD_LAST_START = 540  # [s] since the start of this script
 DOWNLOAD_DEADLINE = 660  # [s] since the start of this script
+# Maximum duration of a single download notebook. Notebook 21 normally takes about 45 s; twice it took about
+# 150 s (a slow service) and then Sphinx did not finish within the 15 minutes. A notebook that takes longer
+# than this appears without outputs.
+DOWNLOAD_MAX_DURATION = {"21 Subsurface data": 90}  # [s]
 
 
 class DeadlineExceeded(RuntimeError):
     """The download notebooks ran past DOWNLOAD_DEADLINE."""
 
 
-def run(name, transect, save, allow_errors=False, timeout=900, deadline=None):
-    """Execute a notebook; with `deadline` (a `time.perf_counter()` value) no cell starts after it."""
+def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, max_duration=None):
+    """Execute a notebook; with `deadline` (a `time.perf_counter()` value) no cell starts after it.
+
+    A notebook that takes longer than `max_duration` seconds is not saved: it appears without outputs.
+    The size of a saved notebook is printed, so that unusually large outputs show up in the build log.
+    """
     path = NOTEBOOKS / f"{name}.ipynb"
     # The notebooks run in place on the example (project_dir not changed); only the transect is filled in
     nb = prepare_notebook(name, None, transect, notebooks_dir=NOTEBOOKS)
@@ -128,10 +138,16 @@ def run(name, transect, save, allow_errors=False, timeout=900, deadline=None):
     start = time.perf_counter()
     NotebookClient(nb, timeout=timeout, kernel_name="python3", allow_errors=allow_errors,
                    on_cell_start=check_deadline, resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
-    print(f"{name} ({transect or 'project'}): {time.perf_counter() - start:.0f} s", flush=True)
+    elapsed = time.perf_counter() - start
+    label = f"{name} ({transect or 'project'}): {elapsed:.0f} s"
+    if max_duration is not None and elapsed > max_duration:
+        print(f"{label}, more than {max_duration} s: not saved, it appears without outputs", flush=True)
+        return
     if save:
         strip_progress(nb)
         nbformat.write(nb, path)
+        label += f", saved ({path.stat().st_size / 1e3:.0f} kB)"
+    print(label, flush=True)
 
 
 def run_download(name, transect, save, started):
@@ -145,9 +161,13 @@ def run_download(name, transect, save, started):
         print(f"{name}: skipped, the build has already run for {elapsed:.0f} s", flush=True)
         return
     deadline = started + DOWNLOAD_DEADLINE
+    max_duration = DOWNLOAD_MAX_DURATION.get(name)
+    if max_duration is not None:
+        deadline = min(deadline, time.perf_counter() + max_duration)
     timeout = int(max(30, min(DOWNLOAD_CELL_TIMEOUT, deadline - time.perf_counter())))
     try:
-        run(name, transect, save, allow_errors=True, timeout=timeout, deadline=deadline)
+        run(name, transect, save, allow_errors=True, timeout=timeout, deadline=deadline,
+            max_duration=max_duration)
     except Exception as e:  # e.g. CellTimeoutError of a service that does not respond, or DeadlineExceeded
         print(f"{name}: not executed ({type(e).__name__}), it appears without outputs", flush=True)
 
