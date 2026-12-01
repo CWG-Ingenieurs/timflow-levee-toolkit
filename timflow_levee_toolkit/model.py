@@ -922,25 +922,35 @@ PARAMETER_COLUMNS = {
     "leffll": "Loading efficiency of the aquitard above this aquifer [-], 0 to 1 (an empty cell counts as 0)",
 }
 
-#: Recommended values, filled in for every zone and aquifer of a new template (`create_parameter_template`)
-PARAMETER_RECOMMENDED = {"leffaq": 0.8, "leffll": 1.0}
+#: Recommended values per zone, filled in for every aquifer of a new template (`create_parameter_template`):
+#: the loading efficiency of river and foreland (where the river level loads the top); 0 in the hinterland
+PARAMETER_RECOMMENDED = {
+    "river": {"leffaq": 0.8, "leffll": 1.0},
+    "foreland": {"leffaq": 0.8, "leffll": 1.0},
+    "hinterland": {"leffaq": 0.0, "leffll": 0.0},
+}
 
 
 def parameter_explanation():
-    """The columns of the model parameter tab, with their explanation and recommended value.
+    """The columns of the model parameter tab, with their explanation and recommended values.
 
     This is the tab 'explanation' of a new parameter file (`create_parameter_template`).
 
     Returns
     -------
     pandas.DataFrame
-        Columns 'column', 'explanation' and 'recommended' (empty if there is
-        no recommended value).
+        Columns 'column', 'explanation' and 'recommended': the recommended
+        value per zone, e.g. 'river 0.8, foreland 0.8, hinterland 0' (empty if
+        there is no recommended value).
     """
+    def recommended(column):
+        values = {zone: v[column] for zone, v in PARAMETER_RECOMMENDED.items() if column in v}
+        return ", ".join(f"{zone} {value:g}" for zone, value in values.items()) or None
+
     return pd.DataFrame({
         "column": list(PARAMETER_COLUMNS),
         "explanation": list(PARAMETER_COLUMNS.values()),
-        "recommended": [PARAMETER_RECOMMENDED.get(c) for c in PARAMETER_COLUMNS],
+        "recommended": [recommended(c) for c in PARAMETER_COLUMNS],
     })
 
 
@@ -949,10 +959,11 @@ def create_parameter_template(path, zones=("river", "foreland", "hinterland"), n
 
     The file gets a tab `tab_name` with one row per zone and aquifer, in the
     format read by `read_model_params`, and a tab 'explanation' describing
-    the columns (`parameter_explanation`). The columns with a recommended value
-    (`PARAMETER_RECOMMENDED`: loading efficiency `leffaq` 0.8 and `leffll` 1)
-    are filled in for all zones and aquifers; the others are empty. An existing
-    file is never overwritten.
+    the columns (`parameter_explanation`). The recommended values per zone
+    (`PARAMETER_RECOMMENDED`) are filled in for all aquifers: the loading
+    efficiency `leffaq` 0.8 and `leffll` 1 for river and foreland, 0 for the
+    hinterland. The other columns are empty. An existing file is never
+    overwritten.
 
     Parameters
     ----------
@@ -974,7 +985,8 @@ def create_parameter_template(path, zones=("river", "foreland", "hinterland"), n
     if path.exists():
         raise FileExistsError(f"'{path}' already exists; not overwritten")
     rows = [
-        {"inhomogeneity_id": zone, "layer": layer, **PARAMETER_RECOMMENDED} for zone in zones for layer in range(naq)
+        {"inhomogeneity_id": zone, "layer": layer, **PARAMETER_RECOMMENDED.get(zone, {})}
+        for zone in zones for layer in range(naq)
     ]
     params = pd.DataFrame(rows, columns=list(PARAMETER_COLUMNS))
     explanation = parameter_explanation()
