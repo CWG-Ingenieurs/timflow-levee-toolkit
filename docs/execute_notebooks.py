@@ -15,7 +15,8 @@ replace series in the pastastore, so they do not change the model results. An er
 script: a cell that takes too long (a service that does not respond) leaves that notebook without outputs,
 and a download notebook is not started after 9 minutes. Notebook 21 may take at most 90 seconds
 (`DOWNLOAD_MAX_DURATION`): when it was slower, Sphinx did not finish in time afterwards. The size of
-each saved notebook is printed in the build log.
+each saved notebook is printed in the build log, and for the download notebooks also the cells that
+take long or have large outputs, and the cell that was running when a notebook was stopped.
 
 Progress output is useful when running a notebook, but not in the documentation: the dots of the
 calibration (one per model run) and the progress bars of the downloads (tqdm) are removed from the
@@ -115,29 +116,67 @@ DOWNLOAD_DEADLINE = 660  # [s] since the start of this script
 # 150 s (a slow service) and then Sphinx did not finish within the 15 minutes. A notebook that takes longer
 # than this appears without outputs.
 DOWNLOAD_MAX_DURATION = {"21 Subsurface data": 90}  # [s]
+# Cells of the download notebooks that take at least SLOW_CELL seconds, or have at least LARGE_OUTPUT kB of
+# outputs, are printed in the build log: it shows which service was slow or which output was large.
+SLOW_CELL = 5  # [s]
+LARGE_OUTPUT = 500  # [kB]
 
 
 class DeadlineExceeded(RuntimeError):
     """The download notebooks ran past DOWNLOAD_DEADLINE."""
 
 
-def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, max_duration=None):
+def cell_label(cell):
+    """The first code line of a cell (not a comment), for the build log."""
+    lines = [line.strip() for line in cell.source.splitlines() if line.strip()]
+    code = [line for line in lines if not line.startswith("#")]
+    return ((code or lines or [""])[0])[:70]
+
+
+def output_size(cell):
+    """The size of the outputs of a cell [kB], as stored in the notebook."""
+    return len(nbformat.writes(nbformat.v4.new_notebook(cells=[cell]))) / 1e3
+
+
+def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, max_duration=None,
+        log_cells=False):
     """Execute a notebook; with `deadline` (a `time.perf_counter()` value) no cell starts after it.
 
     A notebook that takes longer than `max_duration` seconds is not saved: it appears without outputs.
     The size of a saved notebook is printed, so that unusually large outputs show up in the build log.
+    With `log_cells`, the cells that take at least SLOW_CELL seconds or have at least LARGE_OUTPUT kB of
+    outputs are printed, and when the notebook stops, the cell that was running.
     """
     path = NOTEBOOKS / f"{name}.ipynb"
     # The notebooks run in place on the example (project_dir not changed); only the transect is filled in
     nb = prepare_notebook(name, None, transect, notebooks_dir=NOTEBOOKS)
+    running = {}  # the cell that is running: index, cell and start time
 
-    def check_deadline(**kwargs):
+    def on_cell_start(cell, cell_index, **kwargs):
         if deadline is not None and time.perf_counter() > deadline:
             raise DeadlineExceeded(f"{name}: past the deadline of the download notebooks")
+        running.update(index=cell_index, cell=cell, start=time.perf_counter())
+
+    def on_cell_executed(cell, cell_index, **kwargs):
+        seconds = time.perf_counter() - running.pop("start", time.perf_counter())
+        running.clear()
+        if not log_cells:
+            return
+        size = output_size(cell)
+        if seconds >= SLOW_CELL or size >= LARGE_OUTPUT:
+            print(f"  cell {cell_index}: {seconds:.0f} s, {size:.0f} kB of outputs  ({cell_label(cell)})", flush=True)
 
     start = time.perf_counter()
-    NotebookClient(nb, timeout=timeout, kernel_name="python3", allow_errors=allow_errors,
-                   on_cell_start=check_deadline, resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
+    try:
+        NotebookClient(nb, timeout=timeout, kernel_name="python3", allow_errors=allow_errors,
+                       on_cell_start=on_cell_start, on_cell_executed=on_cell_executed,
+                       resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
+    except Exception:
+        if log_cells and "start" in running:
+            seconds = time.perf_counter() - running["start"]
+            print(f"  cell {running['index']}: stopped after {seconds:.0f} s  ({cell_label(running['cell'])})",
+                  flush=True)
+        raise
     elapsed = time.perf_counter() - start
     label = f"{name} ({transect or 'project'}): {elapsed:.0f} s"
     if max_duration is not None and elapsed > max_duration:
@@ -167,7 +206,7 @@ def run_download(name, transect, save, started):
     timeout = int(max(30, min(DOWNLOAD_CELL_TIMEOUT, deadline - time.perf_counter())))
     try:
         run(name, transect, save, allow_errors=True, timeout=timeout, deadline=deadline,
-            max_duration=max_duration)
+            max_duration=max_duration, log_cells=True)
     except Exception as e:  # e.g. CellTimeoutError of a service that does not respond, or DeadlineExceeded
         print(f"{name}: not executed ({type(e).__name__}), it appears without outputs", flush=True)
 
