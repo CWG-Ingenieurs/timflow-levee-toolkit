@@ -918,17 +918,52 @@ PARAMETER_COLUMNS = {
     "aquifer_k": "Horizontal hydraulic conductivity of the aquifer [m/d]",
     "aquitard_s": "Specific storage of the aquitard above this aquifer [1/m]",
     "aquifer_s": "Specific storage of the aquifer [1/m]",
-    "leffaq": "Loading efficiency of the aquifer [-], 0 to 1 (optional, default 0)",
-    "leffll": "Loading efficiency of the aquitard above this aquifer [-], 0 to 1 (optional, default 0)",
+    "leffaq": "Loading efficiency of the aquifer [-], 0 to 1 (an empty cell counts as 0)",
+    "leffll": "Loading efficiency of the aquitard above this aquifer [-], 0 to 1 (an empty cell counts as 0)",
+}
+
+#: Recommended values per zone, filled in for every aquifer of a new template (`create_parameter_template`):
+#: the loading efficiency of river and foreland (where the river level loads the top); 0 in the hinterland
+PARAMETER_RECOMMENDED = {
+    "river": {"leffaq": 0.8, "leffll": 1.0},
+    "foreland": {"leffaq": 0.8, "leffll": 1.0},
+    "hinterland": {"leffaq": 0.0, "leffll": 0.0},
 }
 
 
+def parameter_explanation():
+    """The columns of the model parameter tab, with their explanation and recommended values.
+
+    This is the tab 'explanation' of a new parameter file (`create_parameter_template`).
+
+    Returns
+    -------
+    pandas.DataFrame
+        Columns 'column', 'explanation' and 'recommended': the recommended
+        value per zone, e.g. 'river 0.8, foreland 0.8, hinterland 0' (empty if
+        there is no recommended value).
+    """
+    def recommended(column):
+        values = {zone: v[column] for zone, v in PARAMETER_RECOMMENDED.items() if column in v}
+        return ", ".join(f"{zone} {value:g}" for zone, value in values.items()) or None
+
+    return pd.DataFrame({
+        "column": list(PARAMETER_COLUMNS),
+        "explanation": list(PARAMETER_COLUMNS.values()),
+        "recommended": [recommended(c) for c in PARAMETER_COLUMNS],
+    })
+
+
 def create_parameter_template(path, zones=("river", "foreland", "hinterland"), naq=2, tab_name="initial"):
-    """Create an empty model parameter Excel file to fill in.
+    """Create a model parameter Excel file to fill in.
 
     The file gets a tab `tab_name` with one row per zone and aquifer, in the
     format read by `read_model_params`, and a tab 'explanation' describing
-    the columns. An existing file is never overwritten.
+    the columns (`parameter_explanation`). The recommended values per zone
+    (`PARAMETER_RECOMMENDED`) are filled in for all aquifers: the loading
+    efficiency `leffaq` 0.8 and `leffll` 1 for river and foreland, 0 for the
+    hinterland. The other columns are empty. An existing file is never
+    overwritten.
 
     Parameters
     ----------
@@ -949,11 +984,12 @@ def create_parameter_template(path, zones=("river", "foreland", "hinterland"), n
     path = Path(path)
     if path.exists():
         raise FileExistsError(f"'{path}' already exists; not overwritten")
-    rows = [{"inhomogeneity_id": zone, "layer": layer} for zone in zones for layer in range(naq)]
+    rows = [
+        {"inhomogeneity_id": zone, "layer": layer, **PARAMETER_RECOMMENDED.get(zone, {})}
+        for zone in zones for layer in range(naq)
+    ]
     params = pd.DataFrame(rows, columns=list(PARAMETER_COLUMNS))
-    explanation = pd.DataFrame(
-        {"column": list(PARAMETER_COLUMNS), "explanation": list(PARAMETER_COLUMNS.values())}
-    )
+    explanation = parameter_explanation()
     path.parent.mkdir(parents=True, exist_ok=True)
     with pd.ExcelWriter(path, engine="openpyxl") as writer:
         params.to_excel(writer, sheet_name=tab_name, index=False)
