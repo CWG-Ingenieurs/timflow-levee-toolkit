@@ -64,6 +64,28 @@ def test_read_piezometer_table(example_dir):
     assert table["use_calibration"].isin([0, 1]).all()
 
 
+def test_read_piezometer_table_minimal_columns(tmp_path):
+    # Only the minimal columns, without the filter screen
+    minimal = pd.DataFrame({
+        "name": ["A_1", "B_1"], "transect": ["T", "T"], "x": [1.0, 2.0], "y": [3.0, 4.0],
+        "modellayer": [0, None], "x_crosssection": [5.0, None], "use_calibration": [1, 0],
+    })
+    path = tmp_path / "piezometers.xlsx"
+    minimal.to_excel(path, sheet_name="piezometers", index=False)
+    table = tlt.read_piezometer_table(path)
+    assert table["use_calibration"].tolist() == [1, 0]
+    assert tlt.check_piezometer_table(table)["name"].tolist() == ["B_1"]
+
+    # use_calibration is required: the column, and a value of 0 or 1 in every row
+    minimal.drop(columns="use_calibration").to_excel(path, sheet_name="piezometers", index=False)
+    with pytest.raises(ValueError, match="use_calibration"):
+        tlt.read_piezometer_table(path)
+    for wrong in (None, 2):
+        minimal.assign(use_calibration=[1, wrong]).to_excel(path, sheet_name="piezometers", index=False)
+        with pytest.raises(ValueError, match="use_calibration must be 0 or 1.*B_1"):
+            tlt.read_piezometer_table(path)
+
+
 def test_piezometer_table_of_one_transect(example_dir):
     project = tlt.load_project(example_dir)
     table = project.piezometer_table(TRANSECT)

@@ -50,16 +50,19 @@ def calculate_flow_resistance(model_steady, inhom_name: str, layer: int = -1) ->
 def response_profile_trwd(x, leakage_length_riverside, leakage_length_landside):
     """Response factor along x of the exponential model of the TRWD.
 
-    `r(x) = 1 / (1 + λ1 / λ3) · exp(-x / λ3)` in the hinterland (x >= 0 from the
-    inner toe), with λ1 the leakage length riverside and λ3 the leakage length
-    landside. Model 4A of the *Technisch Rapport Waterspanningen bij Dijken*
-    (TRWD, TAW 2004, appendix 4, p. b4-5 and b4-6) with W = λ/kD (long zones,
-    equal kD) and a levee without width (L2 = 0).
+    `r(x) = 1 / (1 + λ1 / λ3) · exp(-x / λ3)` in the hinterland (x >= 0), with
+    λ1 the leakage length riverside and λ3 the leakage length landside. x = 0
+    is the boundary between foreland and hinterland of the model (usually the
+    crest of the levee); in the TRWD it is the inner toe. Model 4A of the
+    *Technisch Rapport Waterspanningen bij Dijken* (TRWD, TAW 2004, appendix 4,
+    p. b4-5 and b4-6) with W = λ/kD (long zones, equal kD) and a levee without
+    width (L2 = 0): each half of the levee is part of the zone next to it.
 
     Parameters
     ----------
     x : array_like
-        Distance from the inner toe [m].
+        Distance from the boundary between foreland and hinterland (x = 0 of
+        the model) [m].
     leakage_length_riverside, leakage_length_landside : float
         λ1 and λ3 [m].
 
@@ -87,7 +90,7 @@ def fit_leakage_lengths(df_rf, column, layer=None, p0=(300.0, 1000.0)):
     same response at the piezometers in the hinterland, see
     `response_profile_trwd`. λ3 (landside) follows from how fast the response
     decreases from piezometer to piezometer; λ1 (riverside) only from the
-    level of the response at the inner toe (`1 / (1 + λ1 / λ3)`), so it also
+    level of the response at x = 0 (`1 / (1 + λ1 / λ3)`), so it also
     contains the effect of the river bed and the foreland: it is not the
     leakage factor of the river zone. For the design hydrograph (MHW) the
     leakage lengths are *equivalent* ones that include the damping by storage.
@@ -103,7 +106,8 @@ def fit_leakage_lengths(df_rf, column, layer=None, p0=(300.0, 1000.0)):
     layer : int, optional
         Model layer of the piezometers to use. Default is the deepest layer
         in `df_rf` (as for the flow resistances W1 and W3). Only piezometers
-        at x >= 0 (inner toe and hinterland) are used.
+        at x >= 0 (the boundary between foreland and hinterland, and the
+        hinterland) are used.
     p0 : tuple of float, optional
         Initial guess (λ1, λ3) [m]. Both are bounded to positive values.
 
@@ -137,7 +141,7 @@ def plot_leakage_lengths(df_rf, fits, profiles=None, xmax=None, figsize=(10, 4),
 
     Per fitted column one color: the response factors at the piezometers used
     in the fit (filled markers), the fitted exponential curve of the TRWD
-    (dashed, from the inner toe) with λ1 and λ3 in the legend, and the modeled
+    (dashed, from x = 0) with λ1 and λ3 in the legend, and the modeled
     response factor along x of the same layer (thin line), if given.
 
     Parameters

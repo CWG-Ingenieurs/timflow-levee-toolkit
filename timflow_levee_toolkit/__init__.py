@@ -6,7 +6,7 @@ organised in the modules `project`, `timeseries`, `model`, `response`,
 `subsurface`, `maps`, `output` and `runner`.
 """
 
-__version__ = "0.1.7"
+__version__ = "0.1.8"
 
 from ._units import DEFAULT_UNITS
 from .maps import BASEMAPS, add_basemap, plot_transect_map, square_extent
@@ -77,6 +77,8 @@ from .model import (
     print_model_params,
     write_model_params,
     PARAMETER_COLUMNS,
+    PARAMETER_RECOMMENDED,
+    parameter_explanation,
     create_parameter_template,
     validate_model_params,
     make_obslocs,
@@ -187,6 +189,8 @@ __all__ = [
     "print_model_params",
     "write_model_params",
     "PARAMETER_COLUMNS",
+    "PARAMETER_RECOMMENDED",
+    "parameter_explanation",
     "create_parameter_template",
     "validate_model_params",
     "make_obslocs",

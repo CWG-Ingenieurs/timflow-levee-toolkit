@@ -67,6 +67,15 @@ def test_create_parameter_template(tmp_path):
     template = pd.read_excel(path, sheet_name="initial")
     assert len(template) == 3 * 3
     assert set(template["inhomogeneity_id"]) == {"river", "foreland", "hinterland"}
+    # Recommended loading efficiency: 0.8 and 1 for river and foreland in every aquifer; hinterland empty
+    leff = template.set_index("inhomogeneity_id")[["leffaq", "leffll"]]
+    for zone in ("river", "foreland"):
+        assert (leff.loc[zone, "leffaq"] == 0.8).all() and (leff.loc[zone, "leffll"] == 1.0).all()
+    assert leff.loc["hinterland"].isna().all().all()
+    explanation = pd.read_excel(path, sheet_name="explanation").set_index("column")
+    assert explanation.loc["leffaq", "recommended"] == "river 0.8, foreland 0.8"
+    assert explanation.loc["leffll", "recommended"] == "river 1, foreland 1"
+    assert explanation["recommended"].notna().sum() == 2
     with pytest.raises(FileExistsError):
         tlt.create_parameter_template(path)
 

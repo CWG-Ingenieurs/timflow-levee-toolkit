@@ -1,6 +1,6 @@
 # timflow-levee-toolkit
 
-[![version](https://img.shields.io/badge/version-0.1.7-blue)](https://github.com/CWG-Ingenieurs/timflow-levee-toolkit/releases)
+[![version](https://img.shields.io/badge/version-0.1.8-blue)](https://github.com/CWG-Ingenieurs/timflow-levee-toolkit/releases)
 [![documentation](https://readthedocs.org/projects/timflow-levee-toolkit/badge/?version=stable)](https://timflow-levee-toolkit.readthedocs.io/en/stable/)
 
 Piezometer analysis of levees with Timflow.
@@ -90,10 +90,18 @@ layout of a project folder.
 A project is a folder with a `project_settings.toml` (optional) and the input in Excel:
 
 - `transects_metadata.xlsx`: one row per transect, with the polder level, undisturbed head, river
-  gauge, and widths of river, foreland and hinterland. The model period is not part of it: you choose
-  it in notebook 51, from the figures of the complete series (notebook 15 ranks candidate periods).
-- `piezometers.xlsx`: one row per piezometer filter, with transect, coordinates, filter screen,
-  model layer and x in the cross-section (given by hand).
+  gauge, and widths of river, foreland and hinterland. Optional:
+  - a rectangle around the transect (`xmin_extent` .. `ymax_extent`), only needed to download data
+    from the BRO: monitoring wells (notebook 11) and the Dutch subsurface data, CPTs and boreholes
+    (notebook 21);
+  - a cross-section line (`x1_xsec` .. `y2_xsec`), for the maps and the REGIS and GeoTOP profiles.
+
+  The model period is not part of it: you choose it in notebook 51, from the figures of the complete
+  series (notebook 15 ranks candidate periods).
+- `piezometers.xlsx`: one row per piezometer filter. The minimal columns are `name`, `transect`, `x`,
+  `y`, `modellayer`, `x_crosssection` and `use_calibration`; the last three you fill in by hand
+  (notebook 13 explains how). The filter screen (`screen_top`, `screen_bottom`) is optional: the model
+  doesn't use it, but it helps to choose the `modellayer`.
 - `timeseries.xlsx`: heads and river levels, one column per series. Instead of this file, you can
   download the series from BRO and Rijkswaterstaat with notebooks 11 and 12.
 - `model_parameters_<transect>.xlsx`: the geohydrological scheme per transect.
@@ -173,7 +181,7 @@ produced the results. To reproduce results of a project, check out the tag in yo
 
 - Heads and water levels in m+ref (m NAP); coordinates in RD New (EPSG:28992).
 - Times without time zone, in Dutch winter time (UTC+1).
-- In the model, x = 0 is the boundary between foreland and hinterland (usually the inner toe of the
+- In the model, x = 0 is the boundary between foreland and hinterland (usually the crest of the
   levee). The river is at negative x and the hinterland at positive x.
 
 ## License
