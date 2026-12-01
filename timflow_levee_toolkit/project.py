@@ -509,15 +509,20 @@ def read_transect_metadata(metadata_file, transect_name):
 # -----------------------------------------------------------------------------
 # Piezometers
 # -----------------------------------------------------------------------------
-# The minimal columns. `modellayer`, `x_crosssection` and `use_calibration` may still be empty (filled in by hand,
-# see notebook 13); an empty `use_calibration` counts as 1. The filter screen is optional: the model does not use
-# it, but it helps to choose the `modellayer`.
+# The minimal columns. `modellayer` and `x_crosssection` may still be empty (filled in by hand, see notebook 13);
+# `use_calibration` must be 0 or 1 for every filter. The filter screen is optional: the model does not use it, but
+# it helps to choose the `modellayer`.
 PIEZOMETERS_REQUIRED = ["name", "transect", "x", "y", "modellayer", "x_crosssection", "use_calibration"]
 PIEZOMETERS_OPTIONAL = ["ground_level", "screen_top", "screen_bottom", "source", "remark"]
 
 
 def read_piezometer_table(path, sheet_name="piezometers"):
     """Read the piezometer locations from the Excel template and check them.
+
+    Raises an error if a required column is missing, a name occurs more than
+    once, or `use_calibration` is not 0 or 1 (also when it is empty). An empty
+    `modellayer` or `x_crosssection` only gives a warning: such a filter is not
+    used in the model (see `check_piezometer_table`).
 
     Parameters
     ----------
@@ -541,7 +546,13 @@ def read_piezometer_table(path, sheet_name="piezometers"):
         empty = df.loc[df[col].isna(), "name"].tolist()
         if empty:
             print(f"WARNING: no {col} for {len(empty)} piezometers (not usable in the model): {empty}")
-    df["use_calibration"] = df["use_calibration"].fillna(1).astype(int)
+    use = pd.to_numeric(df["use_calibration"], errors="coerce")
+    wrong = df.loc[~use.isin([0, 1]), "name"].tolist()
+    if wrong:
+        raise ValueError(
+            f"use_calibration must be 0 or 1 (not empty) in '{path}'; wrong for {len(wrong)} piezometers: {wrong}"
+        )
+    df["use_calibration"] = use.astype(int)
     return df
 
 
@@ -552,7 +563,7 @@ def check_piezometer_table(piezometers):
 
     - `x_crosssection`: filled in (a number);
     - `modellayer`: filled in, a whole number of 0 or more;
-    - `use_calibration`: 0 or 1 (an empty cell counts as 1).
+    - `use_calibration`: 0 or 1, not empty.
 
     A filter without `x_crosssection` or `modellayer` can't be used in the
     model (notebooks 51 and 52). Filters with `use_calibration` = 0 still need
@@ -580,8 +591,10 @@ def check_piezometer_table(piezometers):
             problems.append("modellayer is empty")
         elif not (float(layer).is_integer() and float(layer) >= 0):
             problems.append(f"modellayer {layer} is not a whole number of 0 or more")
-        use = row.get("use_calibration", 1)
-        if pd.notna(use) and use not in (0, 1):
+        use = row.get("use_calibration")
+        if pd.isna(use):
+            problems.append("use_calibration is empty")
+        elif use not in (0, 1):
             problems.append(f"use_calibration {use} is not 0 or 1")
         if problems:
             rows.append({
