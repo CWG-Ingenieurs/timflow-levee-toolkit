@@ -35,8 +35,8 @@ example, but need an internet connection.
 | File | Contents |
 |---|---|
 | `project_settings.toml` | folder and file names, units (all settings listed, all optional) |
-| `data/general/transects_metadata.xlsx` | one row per transect: polder level, undisturbed head, river gauge, widths, rectangle and cross-section line |
-| `data/general/piezometers.xlsx` | one row per piezometer filter: transect, coordinates, filter screen, model layer, x in the cross-section |
+| `data/general/transects_metadata.xlsx` | one row per transect: polder level, undisturbed head, river gauge, widths; optional a rectangle (only for BRO downloads) and cross-section line |
+| `data/general/piezometers.xlsx` | one row per piezometer filter: transect, coordinates, model layer, x in the cross-section, use in the calibration; optional the filter screen |
 | `data/general/timeseries.xlsx` | observed heads and river level, one column per series |
 | `data/general/storm_events/storm_event_<id>.xlsx` | storm events ('waterstandsverloop') at locations 308113 and 303520, return period 30,000 years (see the header of the files), created with the [Waterstandsverlopen tool](https://iplo.nl/thema/water/applicaties-modellen/waterveiligheidsmodellen/waterstandsverlopen-tool/) |
 | `data/transects/<transect>/model_parameters_<transect>.xlsx` | geohydrological scheme: tab `initial`, created by CWG Ingenieurs from an interpretation of REGIS and soil investigations |
@@ -44,7 +44,7 @@ example, but need an internet connection.
 Each Excel file has a sheet `explanation` describing its columns. Use them as templates for your own project.
 
 The x-coordinate of each piezometer in the cross-section (`x_crosssection`) is entered by hand: the
-distance from the boundary between foreland and hinterland (usually the inner toe of the levee),
+distance from the boundary between foreland and hinterland (usually the crest of the levee),
 positive towards the hinterland. In a real levee the piezometers are rarely on a straight line, so
 this is a choice of the modeller.
 
@@ -55,7 +55,7 @@ Files created by the notebooks (geopackage, pastastore, results, downloads) are 
 - Heads and water levels in m NAP; coordinates in RD New (EPSG:28992).
 - Times without time zone, in Dutch winter time (UTC+1). This is the convention of hydropandas
   for BRO and Rijkswaterstaat data.
-- In the model, x = 0 is the boundary between foreland and hinterland (the inner toe of the levee);
+- In the model, x = 0 is the boundary between foreland and hinterland (usually the crest of the levee);
   the river is at negative x.
 
 ## Data sources

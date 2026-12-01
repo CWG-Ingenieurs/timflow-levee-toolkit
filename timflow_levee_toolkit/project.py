@@ -58,7 +58,8 @@ METADATA_REQUIRED = [
 ]
 METADATA_OPTIONAL = [
     "location", "loc_storm_event", "farfield",
-    "x1_xsec", "y1_xsec", "x2_xsec", "y2_xsec",
+    "xmin_extent", "xmax_extent", "ymin_extent", "ymax_extent",  # only for downloads from the BRO (notebooks 11, 21)
+    "x1_xsec", "y1_xsec", "x2_xsec", "y2_xsec",  # maps; REGIS and GeoTOP along the line (notebooks 13, 21)
 ]
 FARFIELD_OPTIONS = ("polder_level", "undisturbed_head")
 
@@ -508,8 +509,11 @@ def read_transect_metadata(metadata_file, transect_name):
 # -----------------------------------------------------------------------------
 # Piezometers
 # -----------------------------------------------------------------------------
-PIEZOMETERS_REQUIRED = ["name", "transect", "x", "y", "screen_top", "screen_bottom", "modellayer", "x_crosssection"]
-PIEZOMETERS_OPTIONAL = ["ground_level", "use_calibration", "source", "remark"]
+# The minimal columns. `modellayer`, `x_crosssection` and `use_calibration` may still be empty (filled in by hand,
+# see notebook 13); an empty `use_calibration` counts as 1. The filter screen is optional: the model does not use
+# it, but it helps to choose the `modellayer`.
+PIEZOMETERS_REQUIRED = ["name", "transect", "x", "y", "modellayer", "x_crosssection", "use_calibration"]
+PIEZOMETERS_OPTIONAL = ["ground_level", "screen_top", "screen_bottom", "source", "remark"]
 
 
 def read_piezometer_table(path, sheet_name="piezometers"):
@@ -537,8 +541,6 @@ def read_piezometer_table(path, sheet_name="piezometers"):
         empty = df.loc[df[col].isna(), "name"].tolist()
         if empty:
             print(f"WARNING: no {col} for {len(empty)} piezometers (not usable in the model): {empty}")
-    if "use_calibration" not in df.columns:
-        df["use_calibration"] = 1
     df["use_calibration"] = df["use_calibration"].fillna(1).astype(int)
     return df
 
