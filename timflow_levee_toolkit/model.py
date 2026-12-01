@@ -923,11 +923,10 @@ PARAMETER_COLUMNS = {
 }
 
 #: Recommended values per zone, filled in for every aquifer of a new template (`create_parameter_template`):
-#: the loading efficiency of river and foreland (where the river level loads the top); 0 in the hinterland
+#: the loading efficiency of river and foreland (where the river level loads the top)
 PARAMETER_RECOMMENDED = {
     "river": {"leffaq": 0.8, "leffll": 1.0},
     "foreland": {"leffaq": 0.8, "leffll": 1.0},
-    "hinterland": {"leffaq": 0.0, "leffll": 0.0},
 }
 
 
@@ -940,8 +939,8 @@ def parameter_explanation():
     -------
     pandas.DataFrame
         Columns 'column', 'explanation' and 'recommended': the recommended
-        value per zone, e.g. 'river 0.8, foreland 0.8, hinterland 0' (empty if
-        there is no recommended value).
+        value per zone, e.g. 'river 0.8, foreland 0.8' (empty if there is no
+        recommended value).
     """
     def recommended(column):
         values = {zone: v[column] for zone, v in PARAMETER_RECOMMENDED.items() if column in v}
@@ -961,9 +960,8 @@ def create_parameter_template(path, zones=("river", "foreland", "hinterland"), n
     format read by `read_model_params`, and a tab 'explanation' describing
     the columns (`parameter_explanation`). The recommended values per zone
     (`PARAMETER_RECOMMENDED`) are filled in for all aquifers: the loading
-    efficiency `leffaq` 0.8 and `leffll` 1 for river and foreland, 0 for the
-    hinterland. The other columns are empty. An existing file is never
-    overwritten.
+    efficiency `leffaq` 0.8 and `leffll` 1 for river and foreland. The other
+    cells are empty. An existing file is never overwritten.
 
     Parameters
     ----------
