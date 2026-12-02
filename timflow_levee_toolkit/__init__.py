@@ -41,6 +41,7 @@ from .project import (
     piezometer_table_from_obs,
     write_river_gauges,
     point_style_qml,
+    PIEZOMETER_LABEL,
     set_layer_style,
 )
 from .runner import (
@@ -165,6 +166,7 @@ __all__ = [
     "piezometer_table_from_obs",
     "write_river_gauges",
     "point_style_qml",
+    "PIEZOMETER_LABEL",
     "set_layer_style",
     "NOTEBOOKS_DIR",
     "prepare_notebook",
