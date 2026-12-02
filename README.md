@@ -95,14 +95,17 @@ there, and the toolkit folder stays unchanged. Then `git pull` updates the toolk
 and one installed toolkit serves all your projects.
 
 **1. Create the project folder** (once), anywhere, e.g. next to the toolkit or in a repository of the
-project:
+project: in section 0 of notebook `00 Set up project` of the toolkit (fill in `new_project_folder`), or with:
 
 ```python
 import timflow_levee_toolkit as tlt
 tlt.create_project(r"C:\Projects\My levee", name="My levee")
 ```
 
-This gives the input files of the example as empty templates (each Excel file has a sheet
+Choose a convenient folder name (letters, digits, spaces, `-`, `_`, `.`, `(` and `)`) and keep the
+full path short, at most about 100 characters: files deep in the project come close to the limit of 260
+characters of Windows (`tlt.check_project_folder` checks both). This gives the input files of the example
+as empty templates (each Excel file has a sheet
 `explanation` describing its columns), a `run.py`, and the folder `notebooks/` with copies of the
 workflow notebooks that work in this project:
 
