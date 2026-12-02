@@ -28,6 +28,7 @@ the modules:
 | `timeseries` | importing observed series into a pastastore, selecting, summarizing and plotting them, candidate model periods |
 | `model` | Timflow cross-section models: geohydrological scheme (Excel), plots of the model and results, storm events |
 | `response` | response factors, flow resistance |
+| `gauges` | river gauges of Rijkswaterstaat (Matroos): the names for `loc_river`, nearest gauges, interactive map |
 | `subsurface` | BRO CPTs and boreholes, REGIS and GeoTOP |
 | `output` | saving figures (`finalize_and_save`) and tables (`export_to_excel`) |
 | `runner` | running the notebooks for a project without opening them (`run_notebooks`, `run_transects`) |
