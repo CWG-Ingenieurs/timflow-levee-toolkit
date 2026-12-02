@@ -23,6 +23,7 @@ extensions = ["myst_nb"]
 root_doc = "docs/index"
 include_patterns = [
     "docs/index.md",
+    "docs/response_factors.md",
     "README.md",
     "notebooks/README.md",
     "notebooks/*.ipynb",
