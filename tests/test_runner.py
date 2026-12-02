@@ -99,6 +99,19 @@ def test_create_project(tmp_path):
         tlt.create_project(tmp_path / "new")
 
 
+@pytest.mark.filterwarnings("ignore:The path of the project folder")  # tmp_path itself can be long
+def test_check_project_folder(tmp_path):
+    assert tlt.check_project_folder(tmp_path / "Levee X (2026)") == (tmp_path / "Levee X (2026)").resolve()
+    for name in ("levee: west", "levee?", "a#b", "50%", "levee ", "levee.", "-levee"):
+        with pytest.raises(ValueError, match="Folder name"):
+            tlt.check_project_folder(tmp_path / name)
+    with pytest.warns(UserWarning, match="260 characters"):
+        tlt.check_project_folder(tmp_path / ("x" * 120))
+    with pytest.raises(ValueError):
+        tlt.create_project(tmp_path / "levee?")
+    assert not (tmp_path / "levee?").exists()
+
+
 def test_copy_notebooks(tmp_path, monkeypatch):
     project_dir = tmp_path / "my project"
     written = tlt.copy_notebooks(project_dir, ["00 Set up project", "52 Timflow model"])

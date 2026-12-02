@@ -8,7 +8,9 @@ reads and writes the piezometer locations.
 """
 
 import copy
+import re
 import tomllib
+import warnings
 from pathlib import Path
 
 import geopandas as gpd
@@ -298,6 +300,47 @@ class Project:
 #: Example project of the repository: its input files are the templates for `create_project`
 EXAMPLE_DIR = Path(__file__).resolve().parents[1] / "examples" / "papendrecht"
 
+# A project folder holds files up to about 120 characters deeper (results of a transect, with the transect
+# name twice); Windows (and git on Windows) refuses paths longer than 260 characters.
+MAX_PROJECT_PATH = 100
+# Characters in the name of a project folder: letters, digits, space, '-', '_', '.', '(' and ')'
+_PROJECT_NAME = re.compile(r"^[\w .()-]+$")
+
+
+def check_project_folder(project_dir):
+    """Check the folder of a new project: a convenient name and a short enough path.
+
+    Raises an error for a folder name with characters that cause trouble in paths, links or on
+    other systems (e.g. `/ \\ : * ? " < > | # %`), or that starts or ends with a space or a dot.
+    Warns when the full path is longer than `MAX_PROJECT_PATH` characters: the files deepest in
+    the project would then come close to the limit of 260 characters of Windows.
+
+    Parameters
+    ----------
+    project_dir : str or pathlib.Path
+        Folder of the new project.
+
+    Returns
+    -------
+    pathlib.Path
+        The folder as an absolute path.
+    """
+    name = Path(project_dir).name  # before resolve: on Windows that drops a trailing space or dot
+    if not _PROJECT_NAME.match(name) or name != name.strip(" .") or name.startswith("-"):
+        raise ValueError(
+            f"Folder name {name!r}: use letters, digits, spaces, '-', '_', '.', '(' and ')' only, "
+            "not starting or ending with a space or a dot, e.g. 'Levee X' or 'levee_x_2026'"
+        )
+    project_dir = Path(project_dir).resolve()
+    if len(str(project_dir)) > MAX_PROJECT_PATH:
+        warnings.warn(
+            f"The path of the project folder has {len(str(project_dir))} characters: files deep in the "
+            f"project (results of a transect) can then exceed the limit of 260 characters of Windows. "
+            f"Choose a folder with a path of at most {MAX_PROJECT_PATH} characters, e.g. closer to the drive.",
+            stacklevel=2,
+        )
+    return project_dir
+
 
 def create_project(project_dir, name=None):
     """Create an empty project: the input files of the example project without their data.
@@ -316,6 +359,9 @@ def create_project(project_dir, name=None):
       transects with `run_transects` (model period, transects, calibration);
     - `notebooks/`: copies of the workflow notebooks with `project_dir` set to
       this project (`copy_notebooks`), to work in interactively.
+
+    The folder name is checked first (`check_project_folder`): an error for
+    characters that cause trouble, a warning for a long path.
 
     Needs the repository of the toolkit (the example project), as with an
     editable install.
@@ -336,7 +382,7 @@ def create_project(project_dir, name=None):
     from .model import create_parameter_template
     from .runner import RUN_TEMPLATE, copy_notebooks
 
-    project_dir = Path(project_dir)
+    project_dir = check_project_folder(project_dir)
     if project_dir.exists() and any(project_dir.iterdir()):
         raise FileExistsError(f"'{project_dir}' is not empty")
     if not EXAMPLE_DIR.exists():
