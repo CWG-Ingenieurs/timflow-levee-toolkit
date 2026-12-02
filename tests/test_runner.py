@@ -23,6 +23,26 @@ def test_prepare_notebook_fills_in_project_and_transect(tmp_path):
     assert 'Path.cwd().parent / "examples"' not in source
 
 
+def test_prepare_notebook_relative_to_the_folder_of_the_notebook(tmp_path, monkeypatch):
+    folder = tmp_path / "data" / "transects" / TRANSECT / "results_final" / "notebooks"
+    nb = tlt.prepare_notebook("52 Timflow model", tmp_path, TRANSECT, relative_to=folder)
+    line = next(s for s in code(nb).splitlines() if s.startswith("project_dir = "))
+    assert line.startswith('project_dir = (Path.cwd() / "../../../../..").resolve()')
+    folder.mkdir(parents=True)
+    monkeypatch.chdir(folder)
+    scope = {"Path": Path}
+    exec(line, scope)
+    assert scope["project_dir"] == tmp_path.resolve()
+
+
+def test_run_notebooks_writes_a_relative_project_dir(example_copy):
+    # Executed in the folder where it is saved, with project_dir relative to it
+    assert tlt.run_notebooks(example_copy, ["00 Set up project"]) == []
+    nb = nbformat.read(example_copy / "notebooks" / "00 Set up project.ipynb", as_version=4)
+    assert "project_dir = Path.cwd().parent  #" in code(nb)
+    assert not any(o.get("output_type") == "error" for c in nb.cells for o in c.get("outputs", []))
+
+
 def test_prepare_notebook_without_project_dir_keeps_the_example():
     nb = tlt.prepare_notebook("00 Set up project", None)
     assert 'project_dir = Path.cwd().parent / "examples" / "papendrecht"' in code(nb)
