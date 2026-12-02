@@ -71,6 +71,7 @@ from .timeseries import (
 )
 from .model import (
     plot_transient_results,
+    check_calibration,
     plot_steady_results,
     plot_calibration_locations,
     add_leakage_factors,
@@ -190,6 +191,7 @@ __all__ = [
     "read_timeseries_excel",
     "import_timeseries",
     "plot_transient_results",
+    "check_calibration",
     "plot_steady_results",
     "plot_calibration_locations",
     "add_leakage_factors",
