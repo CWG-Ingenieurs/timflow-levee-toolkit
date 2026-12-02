@@ -51,17 +51,18 @@ these packages, its docstring names the call it uses.
 
 ## Getting started
 
-Requirements: Python 3.11 or newer. Timflow is installed from its `main` branch on GitHub
-(`timflow-org/timflow`), because the toolkit uses recent features of the transient cross-section models.
+Requirements: Python 3.11 or newer. Timflow 0.5 or newer is installed from PyPI, with lmfit for the
+calibration.
 
 ```
 git clone https://github.com/CWG-Ingenieurs/timflow-levee-toolkit.git
 cd timflow-levee-toolkit
-pip install -e ".[download,subsurface]"     # or: uv pip install -e ".[download,subsurface]"
+pip install -e .     # or: uv pip install -e .
 ```
 
-The extras are optional. `download` adds hydropandas, for downloading BRO and Rijkswaterstaat
-data. `subsurface` adds nlmod and brodata, for CPTs, boreholes, REGIS and GeoTOP.
+This also installs the packages for the download notebooks: hydropandas, for BRO and Rijkswaterstaat
+data (notebooks 11 and 12), and nlmod and brodata, for CPTs, boreholes, REGIS and GeoTOP (notebook 21).
+An older install command with `[download,subsurface]` still works.
 
 Then open the notebooks in [`notebooks/`](notebooks/README.md) and run them in order. By default
 they use the example project [`examples/papendrecht`](examples/papendrecht/README.md): two transects
