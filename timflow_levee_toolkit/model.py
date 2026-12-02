@@ -35,6 +35,63 @@ from ._units import _label
 #   - NSE is computed via `cal._nse(...)`, reusing the existing @staticmethod
 #     already on `Calibrate` in the base `dev` branch (not part of the open
 #     PR), rather than duplicating that formula here.
+def _naq(cal):
+    """Number of aquifers of the models of a calibration (None if unknown)."""
+    for model in (getattr(cal, "steady_model", None), getattr(cal, "transient_model", None)):
+        aq = getattr(model, "aq", None)
+        if aq is not None and hasattr(aq, "naq"):
+            return int(aq.naq)
+    return None
+
+
+def check_calibration(cal):
+    """Check the calibration parameters before calibrating: each must select a value in the model.
+
+    A parameter on a layer that the model does not have (e.g. `layers=1` in a model with one
+    aquifer) selects nothing. Timflow then stops in `cal.fit()` or `cal.lmfit()` with an unclear
+    `IndexError: index 0 is out of bounds for axis 0 with size 0`. This function names those
+    parameters instead.
+
+    A parameter stays in `cal` once it is added: removing or commenting out a line of the calibration
+    cell does not remove it. Run again from the cell that creates `cal` (`tf.Calibrate`).
+
+    Parameters
+    ----------
+    cal : timflow.Calibrate
+        With the calibration parameters set (`set_aquifer_parameter`, `set_parameter_by_reference`).
+
+    Returns
+    -------
+    list of str
+        The names of the calibration parameters (all fine).
+
+    Raises
+    ------
+    ValueError
+        If there are no calibration parameters, or if parameters select nothing in the model.
+    """
+    parameters = getattr(cal, "_parameters", {})
+    if not parameters:
+        raise ValueError("No calibration parameters: add them in the calibration cell (cal.set_aquifer_parameter)")
+    empty = []
+    for name, p in parameters.items():
+        sizes = [np.size(target.get()) for target in p.targets]
+        if 0 in sizes or (not sizes and p.initial is None):
+            empty.append(name)
+    if empty:
+        naq = _naq(cal)
+        layers = f"{naq} aquifer(s): layers 0 to {naq - 1}" if naq else "fewer layers than the parameters use"
+        raise ValueError(
+            f"{len(empty)} calibration parameter(s) select nothing in the model: {', '.join(empty)}.\n"
+            f"The model has {layers}. A parameter on a layer that the model does not have (e.g. layers=1 in a "
+            "model with one aquifer) selects nothing: adapt the calibration cell to the geohydrological scheme "
+            "(the run.py of a new project has an example for one aquifer).\n"
+            "Removed or commented out a line? A parameter stays in `cal` once it is added: run again from the "
+            "cell that creates `cal` (tf.Calibrate)."
+        )
+    return list(parameters)
+
+
 def plot_transient_results(
     cal: Calibrate,
     tmin: float | None = None,
