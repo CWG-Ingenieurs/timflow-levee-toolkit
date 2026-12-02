@@ -4,7 +4,7 @@ from shapely.geometry import Point
 
 import timflow_levee_toolkit as tlt
 
-brodata = pytest.importorskip("brodata")  # optional dependency: extra 'subsurface'
+brodata = pytest.importorskip("brodata")  # skipped when brodata is not installed
 
 
 def points(crs):

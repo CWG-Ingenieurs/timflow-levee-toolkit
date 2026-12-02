@@ -5,8 +5,10 @@ model period, calibration set, ...) and executed, and the executed copy is saved
 `run_transects` runs notebooks 51 and 52 for each transect and then notebook 60;
 `run_notebooks` runs other notebooks (e.g. the set-up and download notebooks 00-15).
 A project keeps its own settings in a short script, `run.py` (see `create_project`).
+`copy_notebooks` copies the notebooks into a project, to work in them interactively.
 """
 
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -43,8 +45,28 @@ def _date(value):
     return f"dt({', '.join(str(a) for a in args)})"
 
 
+def _project_dir_line(project_dir, folder=None, note=NOTE):
+    """The line `project_dir = ...` of a notebook in `folder`.
+
+    Relative to the folder of the notebook (`Path.cwd()` in Jupyter and VS Code), so that a project
+    folder can be moved or synchronised; absolute without `folder`, or when there is no relative path
+    (another drive).
+    """
+    project_dir = Path(project_dir).resolve()
+    if folder is not None:
+        try:
+            relative = Path(os.path.relpath(project_dir, Path(folder).resolve())).as_posix()
+        except ValueError:  # another drive
+            relative = None
+        if relative == "..":
+            return f"project_dir = Path.cwd().parent  # the project folder ({note})"
+        if relative is not None:
+            return f'project_dir = (Path.cwd() / "{relative}").resolve()  # the project folder ({note})'
+    return f'project_dir = Path(r"{project_dir}")  # {note}'
+
+
 def prepare_notebook(name, project_dir, transect=None, lines=None, cells=None, insert_after=None,
-                     notebooks_dir=None):
+                     notebooks_dir=None, relative_to=None):
     """Read a workflow notebook and fill in the settings of a project.
 
     Parameters
@@ -67,6 +89,10 @@ def prepare_notebook(name, project_dir, transect=None, lines=None, cells=None, i
         cell that contains `text`.
     notebooks_dir : str or pathlib.Path, optional
         Folder with the notebooks. Default: `NOTEBOOKS_DIR`.
+    relative_to : str or pathlib.Path, optional
+        Folder where the notebook will be saved and run: `project_dir` is then written relative to
+        it (e.g. `Path.cwd().parent`), so that the notebook keeps working when the project folder is
+        moved. Default: an absolute path.
 
     Returns
     -------
@@ -82,8 +108,7 @@ def prepare_notebook(name, project_dir, transect=None, lines=None, cells=None, i
 
     nb = nbformat.read(Path(notebooks_dir or NOTEBOOKS_DIR) / f"{name}.ipynb", as_version=4)
     if project_dir is not None:
-        _replace_line(_cell(nb, "project_dir = "), "project_dir = ",
-                      f'project_dir = Path(r"{Path(project_dir).resolve()}")  # {NOTE}')
+        _replace_line(_cell(nb, "project_dir = "), "project_dir = ", _project_dir_line(project_dir, relative_to))
     if transect is not None:
         params = [c for c in nb.cells if "parameters" in c.metadata.get("tags", [])]
         if len(params) != 1:
@@ -101,7 +126,7 @@ def prepare_notebook(name, project_dir, transect=None, lines=None, cells=None, i
 
 def execute_notebook(nb, save_as=None, timeout=3600, raise_errors=False, notebooks_dir=None, label=None,
                      **client_kwargs):
-    """Execute a notebook in the notebook folder of the toolkit, and save the executed copy.
+    """Execute a notebook and save the executed copy.
 
     Parameters
     ----------
@@ -149,6 +174,58 @@ def execute_notebook(nb, save_as=None, timeout=3600, raise_errors=False, noteboo
     return ok
 
 
+def copy_notebooks(project_dir, names=None, folder="notebooks", overwrite=False):
+    """Copy the workflow notebooks into a project, to work in them there.
+
+    Each copy has the line `project_dir = ...` filled in with the project folder, relative to the
+    folder of the notebook (`Path.cwd()` is the folder of the notebook in Jupyter and VS Code), so
+    the project folder can be moved or synchronised. The notebooks of the toolkit are not changed.
+
+    A notebook that is already in the project is not overwritten (it may hold your own changes),
+    unless `overwrite` is True. After an update of the toolkit, copy the notebooks that changed with
+    `overwrite=True` to get the new version.
+
+    Parameters
+    ----------
+    project_dir : str or pathlib.Path
+        Project folder.
+    names : list of str, optional
+        Notebook names without '.ipynb', e.g. ['51 Prepare model inputs']. Default: all workflow
+        notebooks of the toolkit.
+    folder : str, optional
+        Folder in the project for the notebooks. Default 'notebooks', where `run_notebooks` also
+        saves the executed notebooks.
+    overwrite : bool, optional
+        Replace notebooks that are already in the project. Default False.
+
+    Returns
+    -------
+    list of pathlib.Path
+        The notebooks that were written.
+    """
+    import nbformat
+
+    project_dir = Path(project_dir).resolve()
+    target = project_dir / folder
+    target.mkdir(parents=True, exist_ok=True)
+    if names is None:
+        names = sorted(p.stem for p in NOTEBOOKS_DIR.glob("*.ipynb"))
+    line = _project_dir_line(project_dir, target, note=f"{NOTE}.copy_notebooks")
+    written, kept = [], []
+    for name in names:
+        path = target / f"{name}.ipynb"
+        if path.exists() and not overwrite:
+            kept.append(name)
+            continue
+        nb = prepare_notebook(name, None)
+        _replace_line(_cell(nb, "project_dir = "), "project_dir = ", line)
+        nbformat.write(nb, path)
+        written.append(path)
+    print(f"{len(written)} notebooks copied to {target}"
+          + (f"; already there, not overwritten: {', '.join(kept)}" if kept else ""))
+    return written
+
+
 def run_notebooks(project_dir, names, save_dir=None, download_period=None, timeout=3600):
     """Run project-wide workflow notebooks, e.g. the set-up and download notebooks.
 
@@ -173,6 +250,7 @@ def run_notebooks(project_dir, names, save_dir=None, download_period=None, timeo
     """
     project_dir = Path(project_dir).resolve()
     save_dir = Path(save_dir) if save_dir is not None else project_dir / "notebooks"
+    save_dir.mkdir(parents=True, exist_ok=True)
     failed = []
     for name in names:
         lines = {}
@@ -180,8 +258,8 @@ def run_notebooks(project_dir, names, save_dir=None, download_period=None, timeo
             tmin, tmax = (f'pd.Timestamp("{t}")' if t is not None else "None" for t in download_period)
             lines = {"tmin = ": f"tmin = {tmin}  # {NOTE}", "tmax = ": f"tmax = {tmax}  # {NOTE}"}
         print(f"=== {name}", flush=True)
-        nb = prepare_notebook(name, project_dir, lines=lines)
-        if not execute_notebook(nb, save_dir / f"{name}.ipynb", timeout=timeout,
+        nb = prepare_notebook(name, project_dir, lines=lines, relative_to=save_dir)
+        if not execute_notebook(nb, save_dir / f"{name}.ipynb", timeout=timeout, notebooks_dir=save_dir,
                                 label=_relative(save_dir / f"{name}.ipynb", project_dir)):
             failed.append(name)
     print("failed: " + (", ".join(failed) if failed else "none"))
@@ -251,8 +329,9 @@ def run_transects(project_dir, transects=None, period=None, calibration=None, fi
     for transect in transects:
         print(f"=== {transect}", flush=True)
         folder = project.transect_dir(transect, "final") / "notebooks"
+        folder.mkdir(parents=True, exist_ok=True)
         nb51 = prepare_notebook(
-            "51 Prepare model inputs", project.root, transect,
+            "51 Prepare model inputs", project.root, transect, relative_to=folder,
             lines={"xlim = [dt(": f"xlim = [{_date(start)}, {_date(end)}]  # model period ({NOTE})"},
             insert_after={'"heads_model_period.png"': insert_after_51[transect]} if transect in insert_after_51
             else None,
@@ -260,7 +339,7 @@ def run_transects(project_dir, transects=None, period=None, calibration=None, fi
         cells = {}
         if transect in calibration:
             cells = {"cal.set_aquifer_parameter(": f"# Calibration set of {transect} ({NOTE})\n{calibration[transect]}"}
-        nb52 = prepare_notebook("52 Timflow model", project.root, transect, cells=cells)
+        nb52 = prepare_notebook("52 Timflow model", project.root, transect, cells=cells, relative_to=folder)
         if transect not in calibration and fix_loading_efficiency:
             cell = _cell(nb52, "cal.set_aquifer_parameter(")
             source = cell.source.split("\n")
@@ -272,15 +351,16 @@ def run_transects(project_dir, transects=None, period=None, calibration=None, fi
             cell.source = "\n".join(source)
         for name, nb in (("51 Prepare model inputs", nb51), ("52 Timflow model", nb52)):
             path = folder / f"{name}.ipynb"
-            if not execute_notebook(nb, path, timeout=timeout, label=project.relpath(path)):
+            if not execute_notebook(nb, path, timeout=timeout, notebooks_dir=folder, label=project.relpath(path)):
                 failed.append(f"{transect}: {name}")
                 break
     if summary:
         print("=== summary over the transects", flush=True)
         name = "60 Summary over transects"
         path = project.results_dir / f"{name}.ipynb"
-        if not execute_notebook(prepare_notebook(name, project.root), path, timeout=timeout,
-                                label=project.relpath(path)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        nb = prepare_notebook(name, project.root, relative_to=path.parent)
+        if not execute_notebook(nb, path, timeout=timeout, notebooks_dir=path.parent, label=project.relpath(path)):
             failed.append(name)
     print("failed: " + (", ".join(failed) if failed else "none"))
     return failed

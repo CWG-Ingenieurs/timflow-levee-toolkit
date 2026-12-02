@@ -6,10 +6,11 @@ organised in the modules `project`, `timeseries`, `model`, `response`,
 `subsurface`, `maps`, `output` and `runner`.
 """
 
-__version__ = "0.1.9"
+__version__ = "0.1.10"
 
 from ._units import DEFAULT_UNITS
 from .maps import BASEMAPS, add_basemap, plot_transect_map, square_extent
+from .gauges import matroos_locations, nearest_river_gauges, check_river_gauges, explore_transects
 from .versions import show_versions
 from .output import (
     finalize_and_save,
@@ -45,6 +46,7 @@ from .runner import (
     NOTEBOOKS_DIR,
     prepare_notebook,
     execute_notebook,
+    copy_notebooks,
     run_notebooks,
     run_transects,
 )
@@ -131,6 +133,10 @@ __all__ = [
     "add_basemap",
     "square_extent",
     "plot_transect_map",
+    "matroos_locations",
+    "nearest_river_gauges",
+    "check_river_gauges",
+    "explore_transects",
     "show_versions",
     "finalize_and_save",
     "set_figure_format",
@@ -160,6 +166,7 @@ __all__ = [
     "set_layer_style",
     "NOTEBOOKS_DIR",
     "prepare_notebook",
+    "copy_notebooks",
     "execute_notebook",
     "run_notebooks",
     "run_transects",

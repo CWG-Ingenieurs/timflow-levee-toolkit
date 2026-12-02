@@ -9,8 +9,8 @@ The functions are thin wrappers: each docstring names the `brodata` or
 notebook 21 does for most steps). See https://github.com/ArtesiaWater/brodata
 and https://nlmod.readthedocs.io.
 
-`brodata` and `nlmod` are only needed for these functions (install the extra
-`timflow_levee_toolkit[subsurface]`), so they are imported inside them.
+`brodata` and `nlmod` are only needed for these functions, so they are imported
+inside them: importing the toolkit stays fast.
 """
 
 import logging

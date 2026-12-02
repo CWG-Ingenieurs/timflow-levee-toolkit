@@ -23,8 +23,8 @@ jobs:
           python-version: "3.13"
           cache: pip
 
-      - name: Install the toolkit with all extras
-        run: pip install -e ".[download,subsurface]" pip-audit packaging
+      - name: Install the toolkit
+        run: pip install -e . pip-audit packaging
 
       - name: Run pip-audit
         run: pip-audit --format json --output audit.json --skip-editable || true

@@ -1,6 +1,8 @@
 """Runner (filling in and executing the workflow notebooks) and new projects (create_project)."""
 import sqlite3
+from pathlib import Path
 
+import nbformat
 import numpy as np
 import pandas as pd
 import pytest
@@ -19,6 +21,26 @@ def test_prepare_notebook_fills_in_project_and_transect(tmp_path):
     assert f'project_dir = Path(r"{tmp_path.resolve()}")' in source
     assert f'transect_name = "{TRANSECT}"' in source
     assert 'Path.cwd().parent / "examples"' not in source
+
+
+def test_prepare_notebook_relative_to_the_folder_of_the_notebook(tmp_path, monkeypatch):
+    folder = tmp_path / "data" / "transects" / TRANSECT / "results_final" / "notebooks"
+    nb = tlt.prepare_notebook("52 Timflow model", tmp_path, TRANSECT, relative_to=folder)
+    line = next(s for s in code(nb).splitlines() if s.startswith("project_dir = "))
+    assert line.startswith('project_dir = (Path.cwd() / "../../../../..").resolve()')
+    folder.mkdir(parents=True)
+    monkeypatch.chdir(folder)
+    scope = {"Path": Path}
+    exec(line, scope)
+    assert scope["project_dir"] == tmp_path.resolve()
+
+
+def test_run_notebooks_writes_a_relative_project_dir(example_copy):
+    # Executed in the folder where it is saved, with project_dir relative to it
+    assert tlt.run_notebooks(example_copy, ["00 Set up project"]) == []
+    nb = nbformat.read(example_copy / "notebooks" / "00 Set up project.ipynb", as_version=4)
+    assert "project_dir = Path.cwd().parent  #" in code(nb)
+    assert not any(o.get("output_type") == "error" for c in nb.cells for o in c.get("outputs", []))
 
 
 def test_prepare_notebook_without_project_dir_keeps_the_example():
@@ -69,9 +91,39 @@ def test_create_project(tmp_path):
     run_py = (project.root / "run.py").read_text(encoding="utf-8")
     compile(run_py, "run.py", "exec")
     assert "'New project'" in run_py
+    # The workflow notebooks, working in this project
+    copies = sorted(p.name for p in (project.root / "notebooks").glob("*.ipynb"))
+    assert copies == sorted(p.name for p in tlt.NOTEBOOKS_DIR.glob("*.ipynb"))
 
     with pytest.raises(FileExistsError):
         tlt.create_project(tmp_path / "new")
+
+
+def test_copy_notebooks(tmp_path, monkeypatch):
+    project_dir = tmp_path / "my project"
+    written = tlt.copy_notebooks(project_dir, ["00 Set up project", "52 Timflow model"])
+    assert [p.name for p in written] == ["00 Set up project.ipynb", "52 Timflow model.ipynb"]
+    nb = nbformat.read(written[1], as_version=4)
+    assert "project_dir = Path.cwd().parent  #" in code(nb)
+    assert 'Path.cwd().parent / "examples"' not in code(nb)
+    # The line works from the folder of the notebook, also after moving the project
+    line = next(c.source for c in nb.cells if "project_dir = " in c.source).split("\n")
+    line = next(s for s in line if s.startswith("project_dir = "))
+    monkeypatch.chdir(written[1].parent)
+    scope = {"Path": Path}
+    exec(line, scope)
+    assert scope["project_dir"].resolve() == project_dir.resolve()
+
+    # Existing notebooks (own changes) are kept, unless overwrite
+    written[0].write_text("mine", encoding="utf-8")
+    assert tlt.copy_notebooks(project_dir, ["00 Set up project"]) == []
+    assert written[0].read_text(encoding="utf-8") == "mine"
+    assert tlt.copy_notebooks(project_dir, ["00 Set up project"], overwrite=True) == written[:1]
+    assert written[0].read_text(encoding="utf-8") != "mine"
+
+    # Another folder: a relative path to the project
+    deeper = tlt.copy_notebooks(project_dir, ["00 Set up project"], folder="work/notebooks")
+    assert '(Path.cwd() / "../..").resolve()' in code(nbformat.read(deeper[0], as_version=4))
 
 
 def test_write_river_gauges_merges_and_styles(tmp_path):

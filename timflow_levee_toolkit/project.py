@@ -313,7 +313,9 @@ def create_project(project_dir, name=None):
       `data/transects/<transect>/model_parameters_<transect>.xlsx`;
     - the folders `data/general/storm_events` and `data/transects`;
     - `run.py`: the settings to run notebooks 51, 52 and 60 for all
-      transects with `run_transects` (model period, transects, calibration).
+      transects with `run_transects` (model period, transects, calibration);
+    - `notebooks/`: copies of the workflow notebooks with `project_dir` set to
+      this project (`copy_notebooks`), to work in interactively.
 
     Needs the repository of the toolkit (the example project), as with an
     editable install.
@@ -332,7 +334,7 @@ def create_project(project_dir, name=None):
     from openpyxl import load_workbook
 
     from .model import create_parameter_template
-    from .runner import RUN_TEMPLATE
+    from .runner import RUN_TEMPLATE, copy_notebooks
 
     project_dir = Path(project_dir)
     if project_dir.exists() and any(project_dir.iterdir()):
@@ -368,6 +370,7 @@ def create_project(project_dir, name=None):
     settings = settings.replace(f'name = "{example_name}"', f'name = "{name}"')
     (project_dir / "project_settings.toml").write_text(settings, encoding="utf-8")
     (project_dir / "run.py").write_text(RUN_TEMPLATE.replace("{name}", name), encoding="utf-8")
+    copy_notebooks(project_dir)
     return load_project(project_dir)
 
 

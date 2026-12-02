@@ -1,6 +1,6 @@
 # timflow-levee-toolkit
 
-[![version](https://img.shields.io/badge/version-0.1.9-blue)](https://github.com/CWG-Ingenieurs/timflow-levee-toolkit/releases)
+[![version](https://img.shields.io/badge/version-0.1.10-blue)](https://github.com/CWG-Ingenieurs/timflow-levee-toolkit/releases)
 [![documentation](https://readthedocs.org/projects/timflow-levee-toolkit/badge/?version=stable)](https://timflow-levee-toolkit.readthedocs.io/en/stable/)
 
 Piezometer analysis of levees with Timflow.
@@ -29,6 +29,7 @@ For each transect (a cross-section through the levee, perpendicular to the river
 3. The model is calibrated on the observed heads (transmissivity, resistance, storage).
 4. The calibrated model gives response factors along the cross-section: steady state, tidal
    and for the design hydrograph (MHW: the storm event, with the *maatgevende hoogwaterstand* as its peak).
+   Their exact definitions are in [docs/response_factors.md](docs/response_factors.md).
    The leakage factors of foreland and hinterland follow from the model schematisation, as in the
    *Technisch Rapport Waterspanningen bij Dijken* (TAW, 2004).
 5. The heads during a storm event (river level of a given return period) are calculated.
@@ -51,22 +52,24 @@ these packages, its docstring names the call it uses.
 
 ## Getting started
 
-Requirements: Python 3.11 or newer. Timflow is installed from its `main` branch on GitHub
-(`timflow-org/timflow`), because the toolkit uses recent features of the transient cross-section models.
+Requirements: Python 3.11 or newer. Timflow 0.5 or newer is installed from PyPI, with lmfit for the
+calibration.
 
 ```
 git clone https://github.com/CWG-Ingenieurs/timflow-levee-toolkit.git
 cd timflow-levee-toolkit
-pip install -e ".[download,subsurface]"     # or: uv pip install -e ".[download,subsurface]"
+pip install -e .     # or: uv pip install -e .
 ```
 
-The extras are optional. `download` adds hydropandas, for downloading BRO and Rijkswaterstaat
-data. `subsurface` adds nlmod and brodata, for CPTs, boreholes, REGIS and GeoTOP.
+This also installs the packages for the download notebooks: hydropandas, for BRO and Rijkswaterstaat
+data (notebooks 11 and 12), and nlmod and brodata, for CPTs, boreholes, REGIS and GeoTOP (notebook 21).
+An older install command with `[download,subsurface]` still works.
 
-Then open the notebooks in [`notebooks/`](notebooks/README.md) and run them in order. By default
-they use the example project [`examples/papendrecht`](examples/papendrecht/README.md): two transects
-along the Beneden-Merwede, with public BRO and Rijkswaterstaat data from one week in December 2025.
-The minimal path runs offline.
+The notebooks in [`notebooks/`](notebooks/README.md) use the example project
+[`examples/papendrecht`](examples/papendrecht/README.md): two transects along the Beneden-Merwede,
+with public BRO and Rijkswaterstaat data from one week in December 2025. Run them in order to see how
+the workflow goes; the minimal path runs offline. For your own data, work in your own project folder,
+not in the toolkit: see [Your own project](#your-own-project).
 
 ## Workflow
 
@@ -86,6 +89,49 @@ See [`notebooks/README.md`](notebooks/README.md) for the input and output of eac
 layout of a project folder.
 
 ## Your own project
+
+Work in a project folder of your own, outside the toolkit: your data, results and notebooks are kept
+there, and the toolkit folder stays unchanged. Then `git pull` updates the toolkit without conflicts,
+and one installed toolkit serves all your projects.
+
+**1. Create the project folder** (once), anywhere, e.g. next to the toolkit or in a repository of the
+project:
+
+```python
+import timflow_levee_toolkit as tlt
+tlt.create_project(r"C:\Projects\My levee", name="My levee")
+```
+
+This gives the input files of the example as empty templates (each Excel file has a sheet
+`explanation` describing its columns), a `run.py`, and the folder `notebooks/` with copies of the
+workflow notebooks that work in this project:
+
+```
+My levee/
+├── project_settings.toml
+├── run.py
+├── data/
+│   ├── general/            transects_metadata.xlsx, piezometers.xlsx, timeseries.xlsx, ...
+│   └── transects/          one folder per transect: model parameters, pastastore, results
+└── notebooks/              00 Set up project.ipynb ... 60 Summary over transects.ipynb
+```
+
+**2. Fill in the input** (see below), and **3. open the notebooks in `My levee/notebooks`** and run
+them in order. They need no changes: their `project_dir` is already the project folder (relative to
+the notebook, so the folder can be moved or synchronised). Do not open the notebooks in the toolkit
+folder for your project: they belong to the example, and changes there conflict with updates.
+
+**After an update of the toolkit** (`git pull`), the copies in your project stay as they are: they may
+hold your own changes. To get the new version of a notebook, copy it again; this replaces your copy:
+
+```python
+tlt.copy_notebooks(r"C:\Projects\My levee", ["52 Timflow model"], overwrite=True)
+```
+
+For a project created with an older version of the toolkit, without `notebooks/`, use
+`tlt.copy_notebooks(project_dir)` once.
+
+### Input
 
 A project is a folder with a `project_settings.toml` (optional) and the input in Excel:
 
@@ -107,24 +153,15 @@ A project is a folder with a `project_settings.toml` (optional) and the input in
 - `model_parameters_<transect>.xlsx`: the geohydrological scheme per transect.
 - Optional: `storm_event_<id>.xlsx`, a river level scenario per location.
 
-Create an empty project with the input files of the example as templates (each Excel file has a sheet
-`explanation` describing its columns):
-
-```python
-import timflow_levee_toolkit as tlt
-tlt.create_project("path/to/my project", name="My project")
-```
-
-Then fill in the Excel files, and set `project_dir` in the notebooks to your project folder. The project
-folder can be anywhere, e.g. in its own repository; it only holds data, results and a short `run.py`
-with its settings; the code stays here.
-
 ### Running all transects
 
 `create_project` also writes `run.py`: the settings of the project for running the notebooks without
 opening them, with `tlt.run_notebooks` and `tlt.run_transects`. The notebooks of the toolkit are not
 changed: a copy is filled in (project folder, transect, model period, calibration set) and executed,
-and the executed copy is saved in the project.
+and the executed copy is saved in the project: notebooks 00-15 in `notebooks/` (so they replace
+the copies there, including your own changes), notebooks 51 and 52 in the results folder of each
+transect, and notebook 60 in `results/`. You can work interactively, with `run.py`, or both: the
+executed notebooks are ordinary notebooks of the project.
 
 ```
 python run.py setup         # notebooks 00, 11, 12, 13 and 15
