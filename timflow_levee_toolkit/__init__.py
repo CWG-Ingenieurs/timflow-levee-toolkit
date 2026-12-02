@@ -46,6 +46,7 @@ from .runner import (
     NOTEBOOKS_DIR,
     prepare_notebook,
     execute_notebook,
+    copy_notebooks,
     run_notebooks,
     run_transects,
 )
@@ -165,6 +166,7 @@ __all__ = [
     "set_layer_style",
     "NOTEBOOKS_DIR",
     "prepare_notebook",
+    "copy_notebooks",
     "execute_notebook",
     "run_notebooks",
     "run_transects",

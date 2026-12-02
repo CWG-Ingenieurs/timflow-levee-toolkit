@@ -5,8 +5,10 @@ model period, calibration set, ...) and executed, and the executed copy is saved
 `run_transects` runs notebooks 51 and 52 for each transect and then notebook 60;
 `run_notebooks` runs other notebooks (e.g. the set-up and download notebooks 00-15).
 A project keeps its own settings in a short script, `run.py` (see `create_project`).
+`copy_notebooks` copies the notebooks into a project, to work in them interactively.
 """
 
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -147,6 +149,60 @@ def execute_notebook(nb, save_as=None, timeout=3600, raise_errors=False, noteboo
             nbformat.write(nb, save_as)
     print(f"  {label or save_as} ({time.perf_counter() - start:.0f} s){'' if ok else ' - with error'}", flush=True)
     return ok
+
+
+def copy_notebooks(project_dir, names=None, folder="notebooks", overwrite=False):
+    """Copy the workflow notebooks into a project, to work in them there.
+
+    Each copy has the line `project_dir = ...` filled in with the project folder, relative to the
+    folder of the notebook (`Path.cwd()` is the folder of the notebook in Jupyter and VS Code), so
+    the project folder can be moved or synchronised. The notebooks of the toolkit are not changed.
+
+    A notebook that is already in the project is not overwritten (it may hold your own changes),
+    unless `overwrite` is True. After an update of the toolkit, copy the notebooks that changed with
+    `overwrite=True` to get the new version.
+
+    Parameters
+    ----------
+    project_dir : str or pathlib.Path
+        Project folder.
+    names : list of str, optional
+        Notebook names without '.ipynb', e.g. ['51 Prepare model inputs']. Default: all workflow
+        notebooks of the toolkit.
+    folder : str, optional
+        Folder in the project for the notebooks. Default 'notebooks', where `run_notebooks` also
+        saves the executed notebooks.
+    overwrite : bool, optional
+        Replace notebooks that are already in the project. Default False.
+
+    Returns
+    -------
+    list of pathlib.Path
+        The notebooks that were written.
+    """
+    import nbformat
+
+    project_dir = Path(project_dir).resolve()
+    target = project_dir / folder
+    target.mkdir(parents=True, exist_ok=True)
+    if names is None:
+        names = sorted(p.stem for p in NOTEBOOKS_DIR.glob("*.ipynb"))
+    relative = Path(os.path.relpath(project_dir, target)).as_posix()
+    line = (f"project_dir = Path.cwd().parent  # the project folder ({NOTE}.copy_notebooks)" if relative == ".."
+            else f'project_dir = (Path.cwd() / "{relative}").resolve()  # the project folder ({NOTE}.copy_notebooks)')
+    written, kept = [], []
+    for name in names:
+        path = target / f"{name}.ipynb"
+        if path.exists() and not overwrite:
+            kept.append(name)
+            continue
+        nb = prepare_notebook(name, None)
+        _replace_line(_cell(nb, "project_dir = "), "project_dir = ", line)
+        nbformat.write(nb, path)
+        written.append(path)
+    print(f"{len(written)} notebooks copied to {target}"
+          + (f"; already there, not overwritten: {', '.join(kept)}" if kept else ""))
+    return written
 
 
 def run_notebooks(project_dir, names, save_dir=None, download_period=None, timeout=3600):

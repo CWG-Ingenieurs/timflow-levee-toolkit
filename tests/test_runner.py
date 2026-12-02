@@ -1,6 +1,8 @@
 """Runner (filling in and executing the workflow notebooks) and new projects (create_project)."""
 import sqlite3
+from pathlib import Path
 
+import nbformat
 import numpy as np
 import pandas as pd
 import pytest
@@ -69,9 +71,39 @@ def test_create_project(tmp_path):
     run_py = (project.root / "run.py").read_text(encoding="utf-8")
     compile(run_py, "run.py", "exec")
     assert "'New project'" in run_py
+    # The workflow notebooks, working in this project
+    copies = sorted(p.name for p in (project.root / "notebooks").glob("*.ipynb"))
+    assert copies == sorted(p.name for p in tlt.NOTEBOOKS_DIR.glob("*.ipynb"))
 
     with pytest.raises(FileExistsError):
         tlt.create_project(tmp_path / "new")
+
+
+def test_copy_notebooks(tmp_path, monkeypatch):
+    project_dir = tmp_path / "my project"
+    written = tlt.copy_notebooks(project_dir, ["00 Set up project", "52 Timflow model"])
+    assert [p.name for p in written] == ["00 Set up project.ipynb", "52 Timflow model.ipynb"]
+    nb = nbformat.read(written[1], as_version=4)
+    assert "project_dir = Path.cwd().parent  #" in code(nb)
+    assert 'Path.cwd().parent / "examples"' not in code(nb)
+    # The line works from the folder of the notebook, also after moving the project
+    line = next(c.source for c in nb.cells if "project_dir = " in c.source).split("\n")
+    line = next(s for s in line if s.startswith("project_dir = "))
+    monkeypatch.chdir(written[1].parent)
+    scope = {"Path": Path}
+    exec(line, scope)
+    assert scope["project_dir"].resolve() == project_dir.resolve()
+
+    # Existing notebooks (own changes) are kept, unless overwrite
+    written[0].write_text("mine", encoding="utf-8")
+    assert tlt.copy_notebooks(project_dir, ["00 Set up project"]) == []
+    assert written[0].read_text(encoding="utf-8") == "mine"
+    assert tlt.copy_notebooks(project_dir, ["00 Set up project"], overwrite=True) == written[:1]
+    assert written[0].read_text(encoding="utf-8") != "mine"
+
+    # Another folder: a relative path to the project
+    deeper = tlt.copy_notebooks(project_dir, ["00 Set up project"], folder="work/notebooks")
+    assert '(Path.cwd() / "../..").resolve()' in code(nbformat.read(deeper[0], as_version=4))
 
 
 def test_write_river_gauges_merges_and_styles(tmp_path):
