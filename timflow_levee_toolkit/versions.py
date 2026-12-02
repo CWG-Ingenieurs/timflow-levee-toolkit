@@ -5,7 +5,7 @@ from pathlib import Path
 
 # Dependencies of the toolkit that `timflow.show_versions` does not print
 PACKAGES = ("pastastore", "geopandas", "contextily")
-# Optional dependencies, for the download notebooks (11, 12) and the subsurface data (21)
+# Dependencies for the download notebooks (11, 12) and the subsurface data (21)
 OPTIONAL = ("hydropandas", "nlmod", "brodata")
 
 
@@ -26,7 +26,8 @@ def show_versions(optional=True) -> None:
     Parameters
     ----------
     optional : bool, optional
-        Print the version of optional dependencies (hydropandas, nlmod, brodata), by default True
+        Print the version of the dependencies of the download notebooks (hydropandas, nlmod,
+        brodata), by default True
     """
     import timflow
 

@@ -13,9 +13,9 @@ from the repository root:
 
 ```
 pip install -e .                    # or: uv pip install -e .
-pip install -e ".[download]"        # also hydropandas, for notebooks 11 and 12
-pip install -e ".[subsurface]"      # also nlmod and brodata, for notebook 21
 ```
+
+This also installs hydropandas (notebooks 11 and 12) and nlmod and brodata (notebook 21).
 
 With `-e` (editable) changes to the package are used directly, without installing again. In the
 notebooks the package is imported as `import timflow_levee_toolkit as tlt`; all functions are

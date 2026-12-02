@@ -24,16 +24,20 @@ dependencies = [
     "nbformat",  # runner: fill in and execute the workflow notebooks
     "nbclient",
     "ipykernel",
+    "hydropandas",  # downloads of BRO and Rijkswaterstaat data (notebooks 11, 12)
+    "nlmod",  # REGIS and GeoTOP (notebook 21)
+    "brodata",  # CPTs and boreholes from the BRO (notebook 21)
 ]
 
 [project.optional-dependencies]
 # Tests: unit tests and the example test (runs the notebooks)
 test = ["pytest", "nbclient", "nbformat", "ipykernel", "ruff"]
-# Downloads in the optional notebooks: BRO and Rijkswaterstaat (11, 12), subsurface data (21)
-download = ["hydropandas"]
-subsurface = ["nlmod", "brodata"]
+# Former extras: their packages are now in the plain install. Kept, so that
+# `pip install -e ".[download,subsurface]"` keeps working.
+download = []
+subsurface = []
 # Documentation (Read the Docs): Sphinx with the notebooks, which are executed before the build
-docs = ["timflow_levee_toolkit[download,subsurface]", "sphinx", "myst-nb", "furo", "nbclient", "nbformat", "ipykernel"]
+docs = ["sphinx", "myst-nb", "furo", "nbclient", "nbformat", "ipykernel"]
 
 [tool.setuptools]
 packages = ["timflow_levee_toolkit"]
