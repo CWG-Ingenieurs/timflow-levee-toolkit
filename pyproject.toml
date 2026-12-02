@@ -27,6 +27,7 @@ dependencies = [
     "hydropandas",  # downloads of BRO and Rijkswaterstaat data (notebooks 11, 12)
     "nlmod",  # REGIS and GeoTOP (notebook 21)
     "brodata",  # CPTs and boreholes from the BRO (notebook 21)
+    "folium",  # interactive map of the transects and river gauges (notebook 12)
 ]
 
 [project.optional-dependencies]

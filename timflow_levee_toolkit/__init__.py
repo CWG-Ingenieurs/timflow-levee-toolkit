@@ -10,6 +10,7 @@ __version__ = "0.1.9"
 
 from ._units import DEFAULT_UNITS
 from .maps import BASEMAPS, add_basemap, plot_transect_map, square_extent
+from .gauges import matroos_locations, nearest_river_gauges, check_river_gauges, explore_transects
 from .versions import show_versions
 from .output import (
     finalize_and_save,
@@ -131,6 +132,10 @@ __all__ = [
     "add_basemap",
     "square_extent",
     "plot_transect_map",
+    "matroos_locations",
+    "nearest_river_gauges",
+    "check_river_gauges",
+    "explore_transects",
     "show_versions",
     "finalize_and_save",
     "set_figure_format",
