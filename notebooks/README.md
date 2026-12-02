@@ -1,8 +1,12 @@
 # Workflow notebooks
 
 The notebooks work on a **project** with one or more **transects** (cross-sections through a levee).
-The project folder is set in the second cell of each notebook (`project_dir`); by default the
-example project `examples/papendrecht` is used. Notebooks that work on one transect have a cell
+The project folder is set in the second cell of each notebook (`project_dir`). The notebooks in
+this folder use the example project `examples/papendrecht`. **For your own project, work in copies of
+the notebooks in your project folder, not here:** `tlt.create_project(path)` creates a project with
+these copies in `<project>/notebooks/`, with `project_dir` already set (for an existing project:
+`tlt.copy_notebooks(path)`). See [Your own project](../README.md#your-own-project) in the README of
+the repository. Notebooks that work on one transect have a cell
 `transect_name` (tagged `parameters`, so they can also be run for all transects with papermill).
 
 ## Installation
@@ -78,7 +82,8 @@ is made with `tlt.create_project(path)`. The default layout:
 <project>/
 ├── project_settings.toml
 ├── run.py                             (settings to run the notebooks, created by create_project)
-├── notebooks/                         (executed notebooks of run_notebooks)
+├── notebooks/                         (your copies of the workflow notebooks, created by create_project
+│                                       or copy_notebooks; run_notebooks saves 00-21 here, executed)
 ├── results/                           (created by notebook 60; model_period/ by notebook 15)
 └── data/
     ├── general/
