@@ -29,6 +29,7 @@ For each transect (a cross-section through the levee, perpendicular to the river
 3. The model is calibrated on the observed heads (transmissivity, resistance, storage).
 4. The calibrated model gives response factors along the cross-section: steady state, tidal
    and for the design hydrograph (MHW: the storm event, with the *maatgevende hoogwaterstand* as its peak).
+   Their exact definitions are in [docs/response_factors.md](docs/response_factors.md).
    The leakage factors of foreland and hinterland follow from the model schematisation, as in the
    *Technisch Rapport Waterspanningen bij Dijken* (TAW, 2004).
 5. The heads during a storm event (river level of a given return period) are calculated.

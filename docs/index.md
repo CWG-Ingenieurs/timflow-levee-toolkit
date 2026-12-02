@@ -16,6 +16,7 @@ branch) they are shown without outputs.
 /README
 /notebooks/README
 /examples/papendrecht/README
+/docs/response_factors
 ```
 
 ```{toctree}
