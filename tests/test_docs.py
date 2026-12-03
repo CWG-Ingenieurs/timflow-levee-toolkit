@@ -22,6 +22,26 @@ def test_strip_progress_dots_flushed_one_by_one():
     assert [o["text"] for o in nb.cells[0].outputs] == ["Fit succeeded.\n"]
 
 
+def test_download_notebook_with_an_error_is_not_saved(tmp_path, monkeypatch, capsys):
+    # A download notebook whose second cell fails, like a service that is down
+    nb = nbformat.v4.new_notebook(cells=[
+        nbformat.v4.new_code_cell("x = 1"),
+        nbformat.v4.new_code_cell("# download\nraise TimeoutError('The handshake operation timed out')"),
+        nbformat.v4.new_code_cell("print('not reached')"),
+    ])
+    path = tmp_path / "99 Download.ipynb"
+    nbformat.write(nb, path)
+    before = path.read_text(encoding="utf-8")
+    monkeypatch.setattr(execute_notebooks, "NOTEBOOKS", tmp_path)
+
+    execute_notebooks.run_download("99 Download", None, True, started=execute_notebooks.time.perf_counter())
+
+    assert path.read_text(encoding="utf-8") == before  # not saved: no outputs, no traceback
+    log = capsys.readouterr().out
+    assert "cell 1: TimeoutError: The handshake operation timed out  (raise TimeoutError(" in log
+    assert "99 Download: not executed (CellExecutionError), it appears without outputs" in log
+
+
 def test_strip_progress_keeps_other_output():
     cell = nbformat.v4.new_code_cell("print(...)")
     cell.outputs = [
