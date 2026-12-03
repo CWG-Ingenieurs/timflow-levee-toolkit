@@ -8,7 +8,9 @@ reads and writes the piezometer locations.
 """
 
 import copy
+import re
 import tomllib
+import warnings
 from pathlib import Path
 
 import geopandas as gpd
@@ -298,6 +300,47 @@ class Project:
 #: Example project of the repository: its input files are the templates for `create_project`
 EXAMPLE_DIR = Path(__file__).resolve().parents[1] / "examples" / "papendrecht"
 
+# A project folder holds files up to about 120 characters deeper (results of a transect, with the transect
+# name twice); Windows (and git on Windows) refuses paths longer than 260 characters.
+MAX_PROJECT_PATH = 100
+# Characters in the name of a project folder: letters, digits, space, '-', '_', '.', '(' and ')'
+_PROJECT_NAME = re.compile(r"^[\w .()-]+$")
+
+
+def check_project_folder(project_dir):
+    """Check the folder of a new project: a convenient name and a short enough path.
+
+    Raises an error for a folder name with characters that cause trouble in paths, links or on
+    other systems (e.g. `/ \\ : * ? " < > | # %`), or that starts or ends with a space or a dot.
+    Warns when the full path is longer than `MAX_PROJECT_PATH` characters: the files deepest in
+    the project would then come close to the limit of 260 characters of Windows.
+
+    Parameters
+    ----------
+    project_dir : str or pathlib.Path
+        Folder of the new project.
+
+    Returns
+    -------
+    pathlib.Path
+        The folder as an absolute path.
+    """
+    name = Path(project_dir).name  # before resolve: on Windows that drops a trailing space or dot
+    if not _PROJECT_NAME.match(name) or name != name.strip(" .") or name.startswith("-"):
+        raise ValueError(
+            f"Folder name {name!r}: use letters, digits, spaces, '-', '_', '.', '(' and ')' only, "
+            "not starting or ending with a space or a dot, e.g. 'Levee X' or 'levee_x_2026'"
+        )
+    project_dir = Path(project_dir).resolve()
+    if len(str(project_dir)) > MAX_PROJECT_PATH:
+        warnings.warn(
+            f"The path of the project folder has {len(str(project_dir))} characters: files deep in the "
+            f"project (results of a transect) can then exceed the limit of 260 characters of Windows. "
+            f"Choose a folder with a path of at most {MAX_PROJECT_PATH} characters, e.g. closer to the drive.",
+            stacklevel=2,
+        )
+    return project_dir
+
 
 def create_project(project_dir, name=None):
     """Create an empty project: the input files of the example project without their data.
@@ -316,6 +359,9 @@ def create_project(project_dir, name=None):
       transects with `run_transects` (model period, transects, calibration);
     - `notebooks/`: copies of the workflow notebooks with `project_dir` set to
       this project (`copy_notebooks`), to work in interactively.
+
+    The folder name is checked first (`check_project_folder`): an error for
+    characters that cause trouble, a warning for a long path.
 
     Needs the repository of the toolkit (the example project), as with an
     editable install.
@@ -336,7 +382,7 @@ def create_project(project_dir, name=None):
     from .model import create_parameter_template
     from .runner import RUN_TEMPLATE, copy_notebooks
 
-    project_dir = Path(project_dir)
+    project_dir = check_project_folder(project_dir)
     if project_dir.exists() and any(project_dir.iterdir()):
         raise FileExistsError(f"'{project_dir}' is not empty")
     if not EXAMPLE_DIR.exists():
@@ -684,6 +730,19 @@ def add_piezometers(path, piezometers, sheet_name="piezometers"):
     return new.reset_index(drop=True)
 
 
+# QGIS styles of the project geopackage, in the colours of the figures of the toolkit: the piezometers
+# orange as in `plot_transect_map` (matplotlib 'C1'), the river gauges dark red triangles.
+PIEZOMETER_COLOR = "255,127,14"
+RIVER_GAUGE_COLOR = "180,30,30"
+#: Label of the piezometers in QGIS: the full name (with the filter number, e.g. '_1') and, if known,
+#: the top and bottom of the filter screen. A line without value is left out (NULL || ... is NULL).
+PIEZOMETER_LABEL = (
+    "\"name\""
+    " || coalesce(char(10) || 'f top: ' || format_number(\"screen_top\", 2), '')"
+    " || coalesce(char(10) || 'f bottom: ' || format_number(\"screen_bottom\", 2), '')"
+)
+
+
 def write_piezometers(piezometers, gpkg_file, layer="piezometers", crs="EPSG:28992"):
     """Write the piezometers as point layer to the project geopackage.
 
@@ -699,8 +758,10 @@ def write_piezometers(piezometers, gpkg_file, layer="piezometers", crs="EPSG:289
     crs : str, optional
         Coordinate reference system of x and y. Default is 'EPSG:28992'.
 
-    The layer gets a default QGIS style: blue circles with the name as label
-    (`set_layer_style`).
+    The layer gets a default QGIS style (`set_layer_style`): orange circles as in the
+    figures of the toolkit, labelled with the full name of the filter (e.g.
+    'GMW000000112214_1') and the top and bottom of the filter screen ('f top: -2.90',
+    'f bottom: -4.90'), if the columns 'screen_top' and 'screen_bottom' have a value.
 
     Returns
     -------
@@ -711,7 +772,8 @@ def write_piezometers(piezometers, gpkg_file, layer="piezometers", crs="EPSG:289
     )
     Path(gpkg_file).parent.mkdir(parents=True, exist_ok=True)
     gdf.to_file(gpkg_file, layer=layer, driver="GPKG")
-    set_layer_style(gpkg_file, layer, point_style_qml("circle", "31,120,180", 2.5))
+    label = PIEZOMETER_LABEL if {"screen_top", "screen_bottom"} <= set(gdf.columns) else "name"
+    set_layer_style(gpkg_file, layer, point_style_qml("circle", PIEZOMETER_COLOR, 2.5, label_field=label))
     return gdf
 
 
@@ -749,7 +811,7 @@ def write_river_gauges(gauges, gpkg_file, layer="river_gauges", crs="EPSG:28992"
         gdf = gpd.GeoDataFrame(pd.concat([existing, gdf], ignore_index=True), crs=crs)
     Path(gpkg_file).parent.mkdir(parents=True, exist_ok=True)
     gdf.to_file(gpkg_file, layer=layer, driver="GPKG")
-    set_layer_style(gpkg_file, layer, point_style_qml("triangle", "180,30,30", 4.0))
+    set_layer_style(gpkg_file, layer, point_style_qml("triangle", RIVER_GAUGE_COLOR, 4.0))
     return gdf
 
 
@@ -765,18 +827,23 @@ def point_style_qml(shape="circle", color="31,120,180", size=2.5, label_field="n
     size : float, optional
         Marker size [mm].
     label_field : str or None, optional
-        Field shown as label; None: no label.
+        Field shown as label, or a QGIS expression (anything that is not a plain field
+        name, e.g. `"name" || ' (' || "transect" || ')'`); None: no label.
 
     Returns
     -------
     str
     """
+    from xml.sax.saxutils import quoteattr
+
     labeling = ""
     if label_field:
+        is_expression = not label_field.isidentifier()
         labeling = (
             '  <labeling type="simple">\n'
             '    <settings calloutType="simple">\n'
-            f'      <text-style fieldName="{label_field}" isExpression="0" fontSize="8" fontSizeUnit="Point" '
+            f'      <text-style fieldName={quoteattr(label_field)} isExpression="{int(is_expression)}" '
+            'fontSize="8" fontSizeUnit="Point" '
             'textColor="0,0,0,255" textOpacity="1">\n'
             '        <text-buffer bufferDraw="1" bufferSize="0.8" bufferSizeUnits="MM" '
             'bufferColor="255,255,255,255" bufferOpacity="1"/>\n'

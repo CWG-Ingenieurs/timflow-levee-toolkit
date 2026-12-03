@@ -1,5 +1,6 @@
 """Runner (filling in and executing the workflow notebooks) and new projects (create_project)."""
 import sqlite3
+from xml.etree import ElementTree
 from pathlib import Path
 
 import nbformat
@@ -99,6 +100,19 @@ def test_create_project(tmp_path):
         tlt.create_project(tmp_path / "new")
 
 
+@pytest.mark.filterwarnings("ignore:The path of the project folder")  # tmp_path itself can be long
+def test_check_project_folder(tmp_path):
+    assert tlt.check_project_folder(tmp_path / "Levee X (2026)") == (tmp_path / "Levee X (2026)").resolve()
+    for name in ("levee: west", "levee?", "a#b", "50%", "levee ", "levee.", "-levee"):
+        with pytest.raises(ValueError, match="Folder name"):
+            tlt.check_project_folder(tmp_path / name)
+    with pytest.warns(UserWarning, match="260 characters"):
+        tlt.check_project_folder(tmp_path / ("x" * 120))
+    with pytest.raises(ValueError):
+        tlt.create_project(tmp_path / "levee?")
+    assert not (tmp_path / "levee?").exists()
+
+
 def test_copy_notebooks(tmp_path, monkeypatch):
     project_dir = tmp_path / "my project"
     written = tlt.copy_notebooks(project_dir, ["00 Set up project", "52 Timflow model"])
@@ -137,6 +151,23 @@ def test_write_river_gauges_merges_and_styles(tmp_path):
         styles = dict(conn.execute("SELECT f_table_name, styleQML FROM layer_styles WHERE useAsDefault = 1"))
     assert set(styles) == {"piezometers", "river_gauges"}
     assert 'value="triangle"' in styles["river_gauges"] and 'value="circle"' in styles["piezometers"]
+    # Piezometers orange as in the figures; without screen columns the label is the name
+    assert 'value="255,127,14,255"' in styles["piezometers"]
+    assert 'fieldName="name" isExpression="0"' in styles["piezometers"]
+
+
+def test_piezometer_style_label_with_filter_levels(tmp_path):
+    gpkg = tmp_path / "project_data.gpkg"
+    piezometers = pd.DataFrame({"name": ["P_1", "P_2"], "transect": "T", "x": [1.0, 1.0], "y": [2.0, 2.0],
+                                "screen_top": [-2.9, np.nan], "screen_bottom": [-4.9, np.nan]})
+    tlt.write_piezometers(piezometers, gpkg)
+    with sqlite3.connect(gpkg) as conn:
+        qml = conn.execute("SELECT styleQML FROM layer_styles WHERE f_table_name = 'piezometers'").fetchone()[0]
+    root = ElementTree.fromstring(qml.split("\n", 1)[1])  # without the DOCTYPE line
+    text_style = root.find("./labeling/settings/text-style")
+    assert text_style.get("isExpression") == "1"
+    assert text_style.get("fieldName") == tlt.PIEZOMETER_LABEL
+    assert "'f top: '" in tlt.PIEZOMETER_LABEL and "'f bottom: '" in tlt.PIEZOMETER_LABEL
 
 
 def hourly(days=60):

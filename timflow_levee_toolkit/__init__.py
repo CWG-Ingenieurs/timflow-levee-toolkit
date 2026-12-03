@@ -6,7 +6,7 @@ organised in the modules `project`, `timeseries`, `model`, `response`,
 `subsurface`, `maps`, `output` and `runner`.
 """
 
-__version__ = "0.1.10"
+__version__ = "0.1.11"
 
 from ._units import DEFAULT_UNITS
 from .maps import BASEMAPS, add_basemap, plot_transect_map, square_extent
@@ -23,6 +23,7 @@ from .project import (
     METADATA_OPTIONAL,
     FARFIELD_OPTIONS,
     Project,
+    check_project_folder,
     EXAMPLE_DIR,
     create_project,
     load_project,
@@ -40,6 +41,7 @@ from .project import (
     piezometer_table_from_obs,
     write_river_gauges,
     point_style_qml,
+    PIEZOMETER_LABEL,
     set_layer_style,
 )
 from .runner import (
@@ -69,6 +71,7 @@ from .timeseries import (
 )
 from .model import (
     plot_transient_results,
+    check_calibration,
     plot_steady_results,
     plot_calibration_locations,
     add_leakage_factors,
@@ -146,6 +149,7 @@ __all__ = [
     "METADATA_OPTIONAL",
     "FARFIELD_OPTIONS",
     "Project",
+    "check_project_folder",
     "EXAMPLE_DIR",
     "create_project",
     "load_project",
@@ -163,6 +167,7 @@ __all__ = [
     "piezometer_table_from_obs",
     "write_river_gauges",
     "point_style_qml",
+    "PIEZOMETER_LABEL",
     "set_layer_style",
     "NOTEBOOKS_DIR",
     "prepare_notebook",
@@ -186,6 +191,7 @@ __all__ = [
     "read_timeseries_excel",
     "import_timeseries",
     "plot_transient_results",
+    "check_calibration",
     "plot_steady_results",
     "plot_calibration_locations",
     "add_leakage_factors",
