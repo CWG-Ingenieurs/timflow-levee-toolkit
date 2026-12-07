@@ -10,7 +10,8 @@ PDOK, REGIS and GeoTOP). To keep the load on these services low, they run only f
 of releases (Read the Docs version 'stable' and release tags), or with `--downloads`; otherwise (e.g.
 'latest', which follows `dev`) they appear without outputs. They run after the minimal path and do not
 replace series in the pastastore, so they do not change the model results. An error in one of them
-(e.g. a service that is down) is shown in the notebook and does not stop the build. To stay within the
+(e.g. a service that is down) stops that notebook: it appears without outputs (no tracebacks in the
+documentation), the build log names the cell and the error, and the build continues. To stay within the
 15 minutes of Read the Docs, the download notebooks must be done 11 minutes after the start of this
 script: a cell that takes too long (a service that does not respond) leaves that notebook without outputs,
 and a download notebook is not started after 9 minutes. Notebook 21 may take at most 90 seconds
@@ -145,12 +146,16 @@ def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, ma
     A notebook that takes longer than `max_duration` seconds is not saved: it appears without outputs.
     The size of a saved notebook is printed, so that unusually large outputs show up in the build log.
     With `log_cells`, the cells that take at least SLOW_CELL seconds or have at least LARGE_OUTPUT kB of
-    outputs are printed, and when the notebook stops, the cell that was running.
+    outputs are printed, and when the notebook stops, the cell that was running or that failed.
     """
     path = NOTEBOOKS / f"{name}.ipynb"
     # The notebooks run in place on the example (project_dir not changed); only the transect is filled in
     nb = prepare_notebook(name, None, transect, notebooks_dir=NOTEBOOKS)
     running = {}  # the cell that is running: index, cell and start time
+    failed = {}  # the cell with an error: index and cell
+
+    def on_cell_error(cell, cell_index, **kwargs):
+        failed.update(index=cell_index, cell=cell)
 
     def on_cell_start(cell, cell_index, **kwargs):
         if deadline is not None and time.perf_counter() > deadline:
@@ -170,9 +175,13 @@ def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, ma
     try:
         NotebookClient(nb, timeout=timeout, kernel_name="python3", allow_errors=allow_errors,
                        on_cell_start=on_cell_start, on_cell_executed=on_cell_executed,
-                       resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
-    except Exception:
-        if log_cells and "start" in running:
+                       on_cell_error=on_cell_error, resources={"metadata": {"path": str(NOTEBOOKS)}}).execute()
+    except Exception as e:
+        if log_cells and failed:
+            error = f"{getattr(e, 'ename', type(e).__name__)}: {str(getattr(e, 'evalue', '')).strip()}"
+            print(f"  cell {failed['index']}: {error.splitlines()[0][:200]}  ({cell_label(failed['cell'])})",
+                  flush=True)
+        elif log_cells and "start" in running:
             seconds = time.perf_counter() - running["start"]
             print(f"  cell {running['index']}: stopped after {seconds:.0f} s  ({cell_label(running['cell'])})",
                   flush=True)
@@ -192,8 +201,9 @@ def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, ma
 def run_download(name, transect, save, started):
     """Run a download notebook; a time-out or other failure is reported and does not stop the build.
 
-    Errors in a cell are shown in the notebook (`allow_errors`). A cell that does not finish in time, or
-    the deadline of the download notebooks, stops the notebook: it then appears without outputs.
+    An error in a cell (e.g. a service that is down), a cell that does not finish in time, or the
+    deadline of the download notebooks stops the notebook: it then appears without outputs, so the
+    documentation shows no tracebacks. The build log names the cell and the error.
     """
     elapsed = time.perf_counter() - started
     if elapsed > DOWNLOAD_LAST_START:
@@ -205,9 +215,8 @@ def run_download(name, transect, save, started):
         deadline = min(deadline, time.perf_counter() + max_duration)
     timeout = int(max(30, min(DOWNLOAD_CELL_TIMEOUT, deadline - time.perf_counter())))
     try:
-        run(name, transect, save, allow_errors=True, timeout=timeout, deadline=deadline,
-            max_duration=max_duration, log_cells=True)
-    except Exception as e:  # e.g. CellTimeoutError of a service that does not respond, or DeadlineExceeded
+        run(name, transect, save, timeout=timeout, deadline=deadline, max_duration=max_duration, log_cells=True)
+    except Exception as e:  # CellExecutionError (e.g. a service that is down), CellTimeoutError, DeadlineExceeded
         print(f"{name}: not executed ({type(e).__name__}), it appears without outputs", flush=True)
 
 
