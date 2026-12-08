@@ -9,6 +9,18 @@ execute_notebooks = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(execute_notebooks)
 
 
+def test_docs_cells_fit_the_notebooks():
+    # Each replacement must find its one cell, e.g. after a change of notebook 21
+    for name, cells in execute_notebooks.DOCS_CELLS.items():
+        nb = execute_notebooks.prepare_notebook(name, None, cells=cells)
+        sources = [c.source for c in nb.cells if c.cell_type == "code"]
+        for source in cells.values():
+            assert source in sources
+            compile(source, name, "exec")
+    first_only = execute_notebooks.DOCS_CELLS["21 Subsurface data"]["tlt.download_cpt_graphs("]
+    assert '.iloc[:1]' in first_only
+
+
 def stream(text, name="stdout"):
     return nbformat.v4.new_output("stream", name=name, text=text)
 
