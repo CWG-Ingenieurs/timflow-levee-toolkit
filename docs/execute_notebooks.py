@@ -15,7 +15,9 @@ documentation), the build log names the cell and the error, and the build contin
 15 minutes of Read the Docs, the download notebooks must be done 11 minutes after the start of this
 script: a cell that takes too long (a service that does not respond) leaves that notebook without outputs,
 and a download notebook is not started after 9 minutes. Notebook 21 may take at most 90 seconds
-(`DOWNLOAD_MAX_DURATION`): when it was slower, Sphinx did not finish in time afterwards. The size of
+(`DOWNLOAD_MAX_DURATION`): when it was slower, Sphinx did not finish in time afterwards. To stay within
+it, notebook 21 downloads only the first CPT and borehole of each transect in this build, not all of
+them (`DOCS_CELLS`): the cell that downloads them took over a minute on Read the Docs. The size of
 each saved notebook is printed in the build log, and for the download notebooks also the cells that
 take long or have large outputs, and the cell that was running when a notebook was stopped.
 
@@ -117,6 +119,26 @@ DOWNLOAD_DEADLINE = 660  # [s] since the start of this script
 # 150 s (a slow service) and then Sphinx did not finish within the 15 minutes. A notebook that takes longer
 # than this appears without outputs.
 DOWNLOAD_MAX_DURATION = {"21 Subsurface data": 90}  # [s]
+# Cells replaced in this build, per notebook: {text in the one code cell: new source}. Notebook 21 downloads
+# the XML and graph of every CPT and borehole one by one; on Read the Docs that took 65 s of its 90 s. The
+# documentation only shows the first CPT and borehole of each transect (the next cell reads them), so only
+# these are downloaded here.
+DOCS_CELLS = {
+    "21 Subsurface data": {
+        "tlt.download_cpt_graphs(": (
+            "# Documentation build: only the first CPT and borehole of each transect, which the next cell shows,\n"
+            "# to stay within the time limit of Read the Docs. In a project this cell downloads all of them:\n"
+            '#     tlt.download_cpt_graphs(locations["cpt"], bro_folder)\n'
+            '#     tlt.download_bhr_graphs(locations["bhr"], bro_folder, z_limits[transect])\n'
+            "for transect, locations in bro_locations.items():\n"
+            '    bro_folder = project.transect_dir(transect, "subsurface") / "bro"\n'
+            '    if len(locations["cpt"]) > 0:\n'
+            '        tlt.download_cpt_graphs(locations["cpt"].iloc[:1], bro_folder)\n'
+            '    if len(locations["bhr"]) > 0:\n'
+            '        tlt.download_bhr_graphs(locations["bhr"].iloc[:1], bro_folder, z_limits[transect])'
+        ),
+    },
+}
 # Cells of the download notebooks that take at least SLOW_CELL seconds, or have at least LARGE_OUTPUT kB of
 # outputs, are printed in the build log: it shows which service was slow or which output was large.
 SLOW_CELL = 5  # [s]
@@ -150,7 +172,7 @@ def run(name, transect, save, allow_errors=False, timeout=900, deadline=None, ma
     """
     path = NOTEBOOKS / f"{name}.ipynb"
     # The notebooks run in place on the example (project_dir not changed); only the transect is filled in
-    nb = prepare_notebook(name, None, transect, notebooks_dir=NOTEBOOKS)
+    nb = prepare_notebook(name, None, transect, cells=DOCS_CELLS.get(name), notebooks_dir=NOTEBOOKS)
     running = {}  # the cell that is running: index, cell and start time
     failed = {}  # the cell with an error: index and cell
 
