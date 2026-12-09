@@ -14,7 +14,7 @@ replace series in the pastastore, so they do not change the model results. An er
 documentation), the build log names the cell and the error, and the build continues. To stay within the
 15 minutes of Read the Docs, the download notebooks must be done 11 minutes after the start of this
 script: a cell that takes too long (a service that does not respond) leaves that notebook without outputs,
-and a download notebook is not started after 9 minutes. Notebook 21 may take at most 90 seconds
+and a download notebook is not started after 9 minutes. Notebook 21 may take at most 120 seconds
 (`DOWNLOAD_MAX_DURATION`): when it was slower, Sphinx did not finish in time afterwards. To stay within
 it, notebook 21 downloads only the first CPT and borehole of each transect in this build, not all of
 them (`DOCS_CELLS`): the cell that downloads them took over a minute on Read the Docs. The size of
@@ -115,12 +115,13 @@ def strip_progress(nb):
 DOWNLOAD_CELL_TIMEOUT = 300  # [s]
 DOWNLOAD_LAST_START = 540  # [s] since the start of this script
 DOWNLOAD_DEADLINE = 660  # [s] since the start of this script
-# Maximum duration of a single download notebook. Notebook 21 normally takes about 45 s; twice it took about
-# 150 s (a slow service) and then Sphinx did not finish within the 15 minutes. A notebook that takes longer
-# than this appears without outputs.
-DOWNLOAD_MAX_DURATION = {"21 Subsurface data": 90}  # [s]
+# Maximum duration of a single download notebook. Notebook 21 took 80 s on Read the Docs for v0.1.13, of
+# which about 50 s to get REGIS and GeoTOP, so it depends on the speed of those services. Twice it took
+# about 150 s (a slow service) and then Sphinx did not finish within the 15 minutes. A notebook that takes
+# longer than this appears without outputs.
+DOWNLOAD_MAX_DURATION = {"21 Subsurface data": 120}  # [s]
 # Cells replaced in this build, per notebook: {text in the one code cell: new source}. Notebook 21 downloads
-# the XML and graph of every CPT and borehole one by one; on Read the Docs that took 65 s of its 90 s. The
+# the XML and graph of every CPT and borehole one by one; on Read the Docs that took 65 s of its 90 s then. The
 # documentation only shows the first CPT and borehole of each transect (the next cell reads them), so only
 # these are downloaded here.
 DOCS_CELLS = {
