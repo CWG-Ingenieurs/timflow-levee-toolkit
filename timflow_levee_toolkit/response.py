@@ -202,12 +202,33 @@ def plot_leakage_lengths(df_rf, fits, profiles=None, xmax=None, figsize=(10, 4),
 # `plot_rf_x`.
 
 
-def calculate_rf_steady(model_steady, obslocs, h_river, h_obs=None):
+def _steady_farfield(model_steady, h_farfield):
+    """Far-field reference head per layer of the steady model.
+
+    Returns `h_farfield` for every layer. If `h_farfield` is None, the
+    modeled head at x=1e6 is returned instead, with a warning: that equals the
+    `hstar` of the hinterland only if the hinterland is on the positive x side,
+    extends to infinity with a semi-confined top, and its leakage factors are
+    much smaller than 1e6 m.
+    """
+    naq = model_steady.aq.naq
+    if h_farfield is not None:
+        return np.full(naq, float(h_farfield))
+    warnings.warn(
+        "No `h_farfield` given: the modeled head at x=1e6 is used as far-field reference. "
+        "Pass the hstar of the hinterland (e.g. `h_farfield=hstar_polder`) instead.",
+        UserWarning,
+        stacklevel=3,
+    )
+    return np.atleast_1d(np.squeeze(model_steady.head(1e6, 0))).astype(float)
+
+
+def calculate_rf_steady(model_steady, obslocs, h_river, h_obs=None, h_farfield=None):
     """Calculate steady-state response factors for all observation locations.
 
-    The response factor is the modeled head relative to the far field
-    (the head at x=1e6), divided by the average river head relative to the
-    far field reference.
+    The response factor is the modeled head relative to the far-field
+    reference `h_farfield`, divided by the average river head relative to the
+    far-field reference.
 
     Parameters
     ----------
@@ -223,6 +244,11 @@ def calculate_rf_steady(model_steady, obslocs, h_river, h_obs=None):
         by observation location (e.g. `obs_avg_farfieldref`). If given, an
         observed response factor `h_obs / h_river` is added as column
         'rf_steady_obs' (NaN for locations missing in `h_obs`).
+    h_farfield : float, optional
+        Far-field reference head of the steady model [m], i.e. the `hstar` of
+        the hinterland (`hstar_polder` in notebook 52). Pass it explicitly; if
+        not given, the modeled head at x=1e6 is used, with a warning (see
+        `_steady_farfield`).
 
     Returns
     -------
@@ -231,11 +257,12 @@ def calculate_rf_steady(model_steady, obslocs, h_river, h_obs=None):
         'modellayer', 'rf_steady_mod' and, if `h_obs` is given,
         'rf_steady_obs'.
     """
+    h_far = _steady_farfield(model_steady, h_farfield)
     records = []
     for obsloc, row in obslocs.iterrows():
         x = row["x_crosssection"]
         layer = int(row["modellayer"])
-        h = model_steady.head(x, 0, layers=layer) - model_steady.head(1e6, 0, layers=layer)
+        h = model_steady.head(x, 0, layers=layer) - h_far[layer]
         record = {
             "obsloc": obsloc,
             "x_crosssection": x,
@@ -434,7 +461,7 @@ def _rf_profile(values, x):
     return df
 
 
-def calculate_rf_steady_x(model_steady, x, h_river):
+def calculate_rf_steady_x(model_steady, x, h_river, h_farfield=None):
     """Calculate the modeled steady-state response factor along x, for all layers.
 
     Same definition as `calculate_rf_steady`, but continuous along x.
@@ -447,6 +474,10 @@ def calculate_rf_steady_x(model_steady, x, h_river):
         x-coordinates [m].
     h_river : float
         Average observed river head relative to the far field reference.
+    h_farfield : float, optional
+        Far-field reference head of the steady model [m], i.e. the `hstar` of
+        the hinterland (`hstar_polder` in notebook 52). Pass it explicitly; if
+        not given, the modeled head at x=1e6 is used, with a warning.
 
     Returns
     -------
@@ -454,7 +485,8 @@ def calculate_rf_steady_x(model_steady, x, h_river):
         Index x [m], one column per layer.
     """
     x = np.asarray(x, dtype=float)
-    h = model_steady.headalongline(x, np.zeros_like(x)) - model_steady.head(1e6, 0)[:, np.newaxis]
+    h_far = _steady_farfield(model_steady, h_farfield)
+    h = model_steady.headalongline(x, np.zeros_like(x)) - h_far[:, np.newaxis]
     return _rf_profile(h / h_river, x)
 
 

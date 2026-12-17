@@ -38,11 +38,14 @@ For the long-term average river level, relative to the far-field reference.
 
 **Modeled** (`rf_steady_mod`, `tlt.calculate_rf_steady` and `tlt.calculate_rf_steady_x`):
 
-$$r_{\text{steady,mod}}(x, i) = \frac{\varphi_i(x) - \varphi_i(x_\infty)}{\overline{h_R} - \overline{h_P}}$$
+$$r_{\text{steady,mod}}(x, i) = \frac{\varphi_i(x) - \overline{h_P}}{\overline{h_R} - \overline{h_P}}$$
 
-with $x_\infty = 10^6$ m, far in the hinterland. In the steady model the river and the foreland have
-the average river level $\overline{h_R}$ as top boundary, and the hinterland the average far-field reference
-$\overline{h_P}$, so $\varphi_i(x_\infty) \approx \overline{h_P}$.
+In the steady model the river and the foreland have the average river level $\overline{h_R}$ as top
+boundary, and the hinterland the average far-field reference $\overline{h_P}$ (`hstar_polder` in
+notebook 52). Pass this reference explicitly with `h_farfield=hstar_polder`. If it is not given, the
+modeled head far in the hinterland, $\varphi_i(x = 10^6 \text{ m})$, is used instead, with a warning;
+this only equals $\overline{h_P}$ if the hinterland lies on the positive $x$ side, extends to infinity
+with a semi-confined top, and has leakage factors much smaller than $10^6$ m.
 
 **Observed** (`rf_steady_obs`), with the average measured heads (`tlt.summarize_observations`):
 

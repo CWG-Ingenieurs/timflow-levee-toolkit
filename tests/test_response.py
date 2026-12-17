@@ -125,3 +125,46 @@ def test_fit_leakage_lengths_on_the_piezometers():
     assert any("λ3 = 900 m" in t.get_text() for t in ax.get_legend().get_texts())
     with pytest.raises(ValueError, match="at least two"):
         tlt.fit_leakage_lengths(df_rf, "rf_mhw_mod", layer=0)
+
+
+def steady_model(h_river=1.0, h_polder=-2.0):
+    """Steady two-aquifer cross-section: river for x < 0, hinterland (polder) for x > 0."""
+    import timflow as tf
+
+    ml = tf.steady.ModelXsection(naq=2)
+    z = [0, -2, -12, -15, -35]
+    tf.steady.XsectionMaq(ml, x1=-np.inf, x2=0, kaq=[10, 20], z=z, c=[50, 500],
+                          topboundary="semi", hstar=h_river)
+    tf.steady.XsectionMaq(ml, x1=0, x2=np.inf, kaq=[10, 20], z=z, c=[500, 500],
+                          topboundary="semi", hstar=h_polder)
+    ml.solve(silent=True)
+    return ml
+
+
+def test_rf_steady_explicit_farfield():
+    h_river, h_polder = 1.0, -2.0
+    ml = steady_model(h_river, h_polder)
+    obslocs = obslocs_table()
+    df = tlt.calculate_rf_steady(ml, obslocs, h_river - h_polder, h_farfield=h_polder)
+    for name, row in obslocs.iterrows():
+        layer = int(row["modellayer"])
+        h = float(np.squeeze(ml.head(row["x_crosssection"], 0, layers=layer)))
+        assert df.loc[name, "rf_steady_mod"] == pytest.approx((h - h_polder) / (h_river - h_polder))
+    assert ((df["rf_steady_mod"] > 0) & (df["rf_steady_mod"] < 1)).all()
+
+    x = np.array([-100.0, 0.0, 50.0, 50000.0])
+    profile = tlt.calculate_rf_steady_x(ml, x, h_river - h_polder, h_farfield=h_polder)
+    assert profile.shape == (4, 2)
+    assert profile.loc[50000.0].to_numpy() == pytest.approx(0.0, abs=1e-6)
+
+
+def test_rf_steady_without_farfield_warns_and_uses_far_head():
+    h_river, h_polder = 1.0, -2.0
+    ml = steady_model(h_river, h_polder)
+    obslocs = obslocs_table()
+    explicit = tlt.calculate_rf_steady(ml, obslocs, h_river - h_polder, h_farfield=h_polder)
+    with pytest.warns(UserWarning, match="h_farfield"):
+        implicit = tlt.calculate_rf_steady(ml, obslocs, h_river - h_polder)
+    pd.testing.assert_series_equal(implicit["rf_steady_mod"], explicit["rf_steady_mod"])
+    with pytest.warns(UserWarning, match="h_farfield"):
+        tlt.calculate_rf_steady_x(ml, [0.0], h_river - h_polder)
